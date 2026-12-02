@@ -26,6 +26,9 @@ preload: true              # Hi-UCD: decode all images once and keep them in RAM
 seed: 0                    # model init, shuffling, train crops / augmentation
 tiles: 1                   # >1: encoder sees the full image, features cut into tiles x tiles (use with crop 1024)
 
+# --- per-encoder defaults (applied after <data>.yaml, before command-line overrides) ---
+encoder_defaults:
+  sam_vitb: {crop: 1024, tiles: 4}   # SAM sees the whole 1024 image at native resolution, 64x64 grid cut into 4x4 tiles of 16x16
 # --- evaluation ---
 eval_seed: 42              # fixes the random val crops of Hi-UCD (LEVIR val is tiled, unaffected)
 epoch_eval_pixels: 1000000 # pixels subsampled for the per-epoch AUROC/AP (final eval uses all)

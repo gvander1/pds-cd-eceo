@@ -270,9 +270,9 @@ class AnySatEncoder(nn.Module):
 
     def forward(self, x):
         x = F.interpolate(x, size=(self.input_size, self.input_size), mode="bilinear", align_corners=False)
-        f = self.model({"spot": (x - self.mean) / self.std}, patch_size=self.patch_m, output="patch")
-        if f.shape[-1] == self.out_channels:                         # (B, n, n, C) -> (B, C, n, n)
-            f = f.permute(0, 3, 1, 2)
+        f = self.model({"spot": (x - self.mean) / self.std}, patch_size=self.patch_m,
+                       output="dense", output_modality="spot")       # (B, n, n, 1536) = [patch token | sub-patch]
+        f = f[..., self.out_channels:].permute(0, 3, 1, 2)           # keep the sub-patch half: (B, 768, n, n)
         n = self.grid_size
         assert f.shape[1:] == (self.out_channels, n, n), f"AnySat output {tuple(f.shape)}, expected (B, {self.out_channels}, {n}, {n})"
         return f.contiguous()
@@ -304,11 +304,10 @@ class ClipEncoder(nn.Module):
         B = x.shape[0]
         x = F.interpolate(x, size=(self.input_size, self.input_size), mode="bilinear", align_corners=False)
         out = self.model(pixel_values=(x - self.mean) / self.std, interpolate_pos_encoding=self.interpolate)
-        tokens = out.last_hidden_state[:, 1:]                       # drop CLS
+        tokens = self.model.vision_model.post_layernorm(out.last_hidden_state[:, 1:])  # CLIP's final LayerNorm, as DINOv3 / SMARTIES
         n = self.grid_size
         assert tokens.shape[1] == n * n, f"{tokens.shape[1]} patch tokens, expected {n * n}"
         return tokens.permute(0, 2, 1).reshape(B, self.out_channels, n, n)
-
 
 
 def split_tiles(t, k):

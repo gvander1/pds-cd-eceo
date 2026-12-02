@@ -58,6 +58,8 @@ def load_config(argv=None):
 
     cfg = _read_yaml(CONFIG_DIR / "base.yaml")
     cfg.update(_read_yaml(CONFIG_DIR / f"{data}.yaml"))
+    encoder = overrides.get("encoder", cfg["encoder"])
+    cfg.update(cfg.pop("encoder_defaults", {}).get(encoder, {}))  # e.g. sam_vitb -> crop 1024, tiles 4; the command line still wins
 
     unknown = set(overrides) - set(cfg)
     if unknown:  # catches typos like --epoch instead of --epochs
