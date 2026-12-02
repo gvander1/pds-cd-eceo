@@ -63,13 +63,13 @@ def main():
     eval_ds, eval_loader = loader(args.split)
 
     with fixed_rng(cfg["eval_seed"]):
-        tr_err = collect_errors(thr_loader, enc, tr, device)  # errors on the threshold split
+        tr_err = collect_errors(thr_loader, enc, tr, device)  # errors computede on the split used to chooose the changescore 
     with fixed_rng(cfg["eval_seed"]):
         ev_err = collect_errors(eval_loader, enc, tr, device)
 
     summary, thresholds, ops, curves = {}, {}, {}, {}
     for m in METHODS:
-        thr, f1_train = best_f1_threshold(tr_err[m], tr_err["labels"])
+        thr, f1_train = best_f1_threshold(tr_err[m], tr_err["labels"]) #best F1 threshold and F1 score obtained on selected split (val by default)
         thresholds[m] = thr
         summary[f"{ts}/threshold_{m}"] = thr
         summary[f"{ts}/f1_{m}"] = f1_train

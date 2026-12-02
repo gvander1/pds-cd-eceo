@@ -17,11 +17,11 @@ METHODS = ("model", "raw")
 def error_map(pred, target, size):
     """(B, C, h, w) features -> (B, H, W) per-pixel error."""
     err = ((pred - target) ** 2).mean(dim=1, keepdim=True)
-    return F.interpolate(err, size=size, mode="bilinear", align_corners=False).squeeze(1)
+    return F.interpolate(err, size=size, mode="bilinear", align_corners=False).squeeze(1) #upsample to label resolution
 
 
 @torch.no_grad()
-def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=False):
+def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=False):  #loader of one split (val or test), encoder,tr the trained transforme, max_pixels: if set keep only a random subsample of pixels at the end
     """Run the whole loader once. Returns
         {"model": float32 array, "raw": float32 array, "labels": uint8 array,
          "feat_loss_unchanged": float, "feat_loss_unchanged_raw": float}
@@ -60,7 +60,7 @@ def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=F
         out = {k: v[idx] for k, v in out.items()}
     out["feat_loss_unchanged"] = unch_sum["model"] / max(unch_n, 1)
     out["feat_loss_unchanged_raw"] = unch_sum["raw"] / max(unch_n, 1)
-    return out
+    return out #dic w 5 entries ["model", "raw", "labels", "feat_loss_unchanged", "feat_loss_unchanged_raw"]
 
 def separability(scores, labels):
     """Threshold-free metrics."""
@@ -72,8 +72,8 @@ def separability_torch(scores, labels):
     return {"auroc": binary_auroc(scores, labels).item(), "ap": binary_average_precision(scores, labels).item()}
 
 def best_f1_threshold(scores, labels):
-    precision, recall, thresholds = precision_recall_curve(labels, scores)
-    f1 = 2 * precision[:-1] * recall[:-1] / (precision[:-1] + recall[:-1] + 1e-12)
+    precision, recall, thresholds = precision_recall_curve(labels, scores) #each distinct score is a threshold, precision and recall are computed at each threshold
+    f1 = 2 * precision[:-1] * recall[:-1] / (precision[:-1] + recall[:-1] + 1e-12) #F1 for every candidate threshold
     best = int(f1.argmax())
     return float(thresholds[best]), float(f1[best])
 

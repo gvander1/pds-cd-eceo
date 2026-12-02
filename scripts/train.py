@@ -63,7 +63,10 @@ def main():
             change = split_tiles(batch[2].to(device), getattr(enc, "tiles", 1))  # pixel change map, only masks the loss; cut like the features
             with torch.no_grad(): #encodes both dates --> each image put into the feature embedding space, no gradient computed for the encoder
                 x, y = enc(im1), enc(im2)
-            keep = unchanged_crops(change) #only crops with no changed pixel are used for training
+            if cfg["train_unchanged_only"]:
+                keep = unchanged_crops(change)        # only crops with no changed pixel are used for training
+            else:
+                keep = torch.ones(x.shape[0], dtype=torch.bool, device=x.device)   # every crop is used
             kept += float(keep.float().mean())
             if not keep.any(): #no unchanged crop in this batch: nothing to learn from, skip it
                 sched.step()

@@ -12,6 +12,8 @@ DINOv2 ViT-S/14 with resize_to=224). Arrays, N = n_samples * h * w rows, in the 
     lc1, lc2    (N,)   uint8     Hi-UCD only: majority land-cover class of the patch at T1 / T2
     im1, im2    (n_samples, H, W, 3) uint8   crops (only if save_images=True, default for val)
     change      (n_samples, H, W)    uint8   pixel change map (same condition)
+    lc1_px, lc2_px (n_samples, H, W) uint8   Hi-UCD only, same condition: pixel land-cover maps at T1 / T2
+                                             (used by the pixel-level analysis, scripts/tsne_features.py)
     meta        JSON string: config used, grid size, number of samples
 
 Crops are drawn exactly like evaluate.py does (no augmentation, torch RNG fixed with eval_seed,
@@ -57,7 +59,7 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
     loader = DataLoader(ds, batch_size=16, shuffle=False, num_workers=4)  # fixed: crops depend on these
     enc = build_encoder(cfg, device)
 
-    out = {k: [] for k in ("x", "y", "label", "frac", "lc1", "lc2", "im1", "im2", "change")}
+    out = {k: [] for k in ("x", "y", "label", "frac", "lc1", "lc2", "im1", "im2", "change", "lc1_px", "lc2_px")}
     n_samples, grid_hw = 0, None
     with fixed_rng(cfg["eval_seed"]):  # same random Hi-UCD crops as evaluate.py
         for batch in loader:
@@ -86,6 +88,9 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
                 out["im1"].append(to_u8(im1))
                 out["im2"].append(to_u8(im2))
                 out["change"].append(change.to(torch.uint8).numpy())
+                if len(batch) >= 5:
+                    out["lc1_px"].append(batch[3].to(torch.uint8).numpy())
+                    out["lc2_px"].append(batch[4].to(torch.uint8).numpy())
             n_samples += B
 
     h, w = grid_hw
@@ -95,6 +100,7 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
     arrays["col"] = np.tile(np.arange(w, dtype=np.int32), n_samples * h)
     meta = {"split": split, "n_samples": n_samples, "grid": [h, w], "label_thr": label_thr,
             "has_images": bool(save_images), "has_landcover": "lc1" in arrays,
+            "has_pixel_landcover": "lc1_px" in arrays,
             "cfg": {k: v for k, v in cfg.items() if isinstance(v, (str, int, float, bool))}}
     arrays["meta"] = np.array(json.dumps(meta))
     return arrays
@@ -112,7 +118,7 @@ def load_features(dataset, encoder, split, root=FEATURES_DIR, with_images=True):
     if not path.exists():
         raise FileNotFoundError(f"{path} not found: run  python scripts/extract_features.py --data {dataset}")
     with np.load(path) as f:
-        keys = [k for k in f.files if with_images or k not in ("im1", "im2", "change")]
+        keys = [k for k in f.files if with_images or k not in ("im1", "im2", "change", "lc1_px", "lc2_px")]
         d = {k: f[k] for k in keys}
     d["meta"] = json.loads(str(d["meta"]))
     return d

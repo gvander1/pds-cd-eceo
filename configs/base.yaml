@@ -21,6 +21,7 @@ pct_start: 0.1
 div_factor: 25             # OneCycle: starting lr = lr / div_factor
 beta2: 0.999               # AdamW: lower (0.98) = adapts faster
 augment: false             # flips + 90° rotations on train only (same for both datasets)
+train_unchanged_only: true   # true: loss only on crops with no changed pixel; false: loss on every crop
 num_workers: 4
 preload: true              # Hi-UCD: decode all images once and keep them in RAM (faster, needs RAM)
 seed: 0                    # model init, shuffling, train crops / augmentation
