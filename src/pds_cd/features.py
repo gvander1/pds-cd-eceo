@@ -11,8 +11,8 @@ DINOv2 ViT-S/14 with resize_to=224). Arrays, N = n_samples * h * w rows, in the 
     sample, row, col (N,) int32  where the patch comes from (crop index, grid position)
     lc1, lc2    (N,)   uint8     Hi-UCD only: majority land-cover class of the patch at T1 / T2
     im1, im2    (n_samples, H, W, 3) uint8   crops (only if save_images=True, default for val)
-    change      (n_samples, H, W)    uint8   pixel change map (same condition)
-    lc1_px, lc2_px (n_samples, H, W) uint8   Hi-UCD only, same condition: pixel land-cover maps at T1 / T2
+    change      (n_samples, H, W)    uint8   pixel change map (every split)
+    lc1_px, lc2_px (n_samples, H, W) uint8   Hi-UCD only, every split: pixel land-cover maps at T1 / T2
                                              (used by the pixel-level analysis, scripts/tsne_features.py)
     meta        JSON string: config used, grid size, number of samples
 
@@ -87,10 +87,11 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
                 to_u8 = lambda t: (t.permute(0, 2, 3, 1) * 255).round().clamp(0, 255).to(torch.uint8).numpy()
                 out["im1"].append(to_u8(im1))
                 out["im2"].append(to_u8(im2))
-                out["change"].append(change.to(torch.uint8).numpy())
-                if len(batch) >= 5:
-                    out["lc1_px"].append(batch[3].to(torch.uint8).numpy())
-                    out["lc2_px"].append(batch[4].to(torch.uint8).numpy())
+            # pixel maps for every split (small: 1 byte per pixel), images only when save_images
+            out["change"].append(change.to(torch.uint8).numpy())
+            if len(batch) >= 5:
+                out["lc1_px"].append(batch[3].to(torch.uint8).numpy())
+                out["lc2_px"].append(batch[4].to(torch.uint8).numpy())
             n_samples += B
 
     h, w = grid_hw
