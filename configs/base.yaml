@@ -11,6 +11,7 @@ n_heads: 6
 n_encoder_layers: 3
 n_decoder_layers: 3
 dropout: 0
+encoder_final_norm: false  # true: LayerNorm on the encoder output (memory of the cross-attention), standard pre-norm
 
 # --- training ---
 epochs: 100

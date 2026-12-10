@@ -18,7 +18,8 @@ for every encoder that has a feature cache. Four figures per encoder, in results
                                       vector (mean over all T1 and T2 patches of the TRAIN cache if available, else of
                                       the analysed split). Removes the component shared by all features (raw cosines
                                       are high everywhere for some encoders, e.g. ~0.9 for SMARTIES).
-  probe_T1_<split>.png                PIXEL level. T1 linear probe: a logistic regression predicts the land-cover class
+  probe_T1_<split>.png                (probe_T1_natural_<split>.png with --probe_sampling natural)
+                                      PIXEL level. T1 linear probe: a logistic regression predicts the land-cover class
                                       of a pixel from its feature z1 upsampled to pixel resolution (bilinear). Trained
                                       on the train split if its cache has pixel maps (else 5-fold cross-validation on
                                       the split, folds grouped by image), evaluated on every labelled T1 pixel.
@@ -269,7 +270,10 @@ def interp_at(x, crop, row, col, H, W):
 
 
 def _fit_probe(x, lc1, crops, classes, args, rng):
-    """Logistic regression on up to args.probe_n_per_class T1 pixels per class of the given crops.
+    """Logistic regression on T1 pixels of the given crops. Training pixels:
+      balanced (default): up to args.probe_n_per_class pixels per class (every class equally represented)
+      natural           : args.probe_n_per_class x n_classes pixels drawn at random from ALL labelled pixels of the
+                          classes, so each class keeps its real frequency (rare classes get few examples)
     Returns the equivalent affine map on RAW features: logits = z @ Wt + b (classes never seen get -inf)."""
     n, h, w, C = x.shape
     H, W = lc1.shape[1:]
@@ -278,7 +282,16 @@ def _fit_probe(x, lc1, crops, classes, args, rng):
     allowed[crops] = True
     l1 = lc1.reshape(-1)
     feats, ys = [], []
-    for k, c in enumerate(classes):
+    if args.probe_sampling == "natural":
+        lut = np.full(256, -1, np.int64)
+        lut[classes] = np.arange(K)
+        idx = np.flatnonzero(lut[l1] >= 0)
+        idx = idx[allowed[idx // (H * W)]]
+        idx = rng.choice(idx, min(args.probe_n_per_class * K, len(idx)), replace=False)
+        crop, row, col = np.unravel_index(idx, (n, H, W))
+        feats.append(interp_at(x, crop, row, col, H, W))
+        ys.append(lut[l1[idx]])
+    for k, c in enumerate(classes if args.probe_sampling == "balanced" else []):
         idx = np.flatnonzero(l1 == c)
         idx = idx[allowed[idx // (H * W)]]
         if len(idx) == 0:
@@ -340,14 +353,14 @@ def linear_probe(x, m, classes, tpi, args, device, train=None):
         x_tr, lc_tr = train
         Wt, b, n_fit = _fit_probe(x_tr, lc_tr, np.arange(len(x_tr)), classes, args, rng)
         _eval_probe(conf, x, m["lc1_px"], np.arange(n), Wt, b, classes, args, device)
-        mode = f"trained on train ({n_fit:,} px), tested on all {args.split} pixels"
+        mode = f"{args.probe_sampling} classes, trained on train ({n_fit:,} px), tested on all {args.split} pixels"
     else:
         groups = np.arange(n) // tpi
         n_folds = min(5, len(np.unique(groups)))
         for tr_crops, te_crops in GroupKFold(n_folds).split(np.arange(n), groups=groups):
             Wt, b, _ = _fit_probe(x, m["lc1_px"], tr_crops, classes, args, rng)
             _eval_probe(conf, x, m["lc1_px"], te_crops, Wt, b, classes, args, device)
-        mode = f"{n_folds}-fold cross-validation on {args.split}, folds grouped by image"
+        mode = f"{args.probe_sampling} classes, {n_folds}-fold cross-validation on {args.split}, folds grouped by image"
     tp = np.diag(conf).astype(float)
     n_true, n_pred = conf.sum(1), conf.sum(0)
     recall = tp / np.maximum(n_true, 1)
@@ -621,7 +634,8 @@ def encoder_figures(enc, r, args):
         (h, w), (H, W) = r["probe_px"]
         fig.suptitle(f"{tag} | PIXEL level (features upsampled {h}x{w} → {H}x{W})\n"
                      f"T1 linear probe (logistic regression on z1, {pr['mode']})\n{probe_title(pr)}", fontsize=11)
-        figs[f"probe_T1_{args.split}"] = fig
+        sfx = "" if args.probe_sampling == "balanced" else f"_{args.probe_sampling}"
+        figs[f"probe_T1{sfx}_{args.split}"] = fig
     return figs
 
 
@@ -647,7 +661,10 @@ def main():
     p.add_argument("--probe_train", default="auto", choices=["auto", "train", "cv"],
                    help="auto: train on the train cache if it has pixel maps, else cross-validation on the split; "
                         "train: require the train cache; cv: always cross-validation")
-    p.add_argument("--probe_n_per_class", type=int, default=3000, help="training pixels per class and fold")
+    p.add_argument("--probe_n_per_class", type=int, default=3000,
+                   help="training pixels per class (natural: x n_classes pixels in total)")
+    p.add_argument("--probe_sampling", default="balanced", choices=["balanced", "natural"],
+                   help="balanced: same number of training pixels per class; natural: real class frequencies")
     p.add_argument("--probe_C", type=float, default=1.0, help="inverse L2 strength of the logistic regression")
     p.add_argument("--probe_iter", type=int, default=1000)
     p.add_argument("--mem_gb", type=float, default=1.0, help="linear probe: size of one batch of upsampled logits (GB)")

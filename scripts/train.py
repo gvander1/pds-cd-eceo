@@ -6,6 +6,7 @@
 Logs to W&B every epoch: train loss, lr, val feature loss, val AUROC/AP (model and raw,
 on a fixed pixel subsample). Saves checkpoints/<run-name>.pt with the weights AND the config.
 """
+import json
 import secrets
 import torch
 import torch.nn.functional as F
@@ -54,6 +55,7 @@ def main():
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], pct_start=cfg["pct_start"],
                                                 div_factor=cfg["div_factor"],
                                                 total_steps=cfg["epochs"] * len(train_loader))
+    history = []  # per-epoch val metrics, written to <checkpoint>.json at the end (read by hparam_search.py)
     for ep in range(cfg["epochs"]):
         tr.train() #turns on trainnf mode : dropout active
         enc.eval() #keeps the encoder in inference mode because the evaluation at the end of each epoch also calls .eval(), and the next epoch must switch the transformer back to .train()
@@ -92,6 +94,7 @@ def main():
             for k, v in separability_torch(val[m], val["labels"]).items():
                 log[f"val/{k}_{m}"] = v
         wandb.log(log)
+        history.append(log)
         print(f"epoch {ep:3d} | train {log['train/loss']:.4f} | val unchanged {log['val/feat_loss_unchanged']:.4f} "
               f"(raw {log['val/feat_loss_unchanged_raw']:.4f}) | "
               f"AUROC model {log['val/auroc_model']:.3f} raw {log['val/auroc_raw']:.3f}")
@@ -103,6 +106,18 @@ def main():
     torch.save({"transformer": tr.state_dict(), "cfg": cfg, "train_run_id": run.id,
                 "train_run_name": run_name}, ckpt_path)
     run.summary["checkpoint"] = str(ckpt_path)
+
+    # metrics summary next to the checkpoint: last epoch, mean of the last 5 epochs (val AP jumps ~±0.03
+    # between epochs, so the mean is a steadier score), and best epoch on val AP (optimistic, for info only)
+    val_keys = [k for k in history[-1] if k.startswith("val/")]
+    last5 = history[-5:]
+    best = max(history, key=lambda h: h["val/ap_model"])
+    results = {"run_name": run_name, "run_id": run.id, "checkpoint": str(ckpt_path), "cfg": cfg,
+               "last": {k: history[-1][k] for k in val_keys},
+               "last5_mean": {k: sum(h[k] for h in last5) / len(last5) for k in val_keys},
+               "best_epoch": best["epoch"], "best": {k: best[k] for k in val_keys},
+               "train_loss_last": history[-1]["train/loss"]}
+    ckpt_path.with_suffix(".json").write_text(json.dumps(results, indent=1, default=str))
     if cfg["log_model"]:
         art = wandb.Artifact(f"transformer-{cfg['dataset']}-{cfg['encoder']}", type="model",
                              metadata={"seed": cfg["seed"]})

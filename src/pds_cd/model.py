@@ -50,14 +50,18 @@ class FeatureTransformer(nn.Module):
     """
 
     def __init__(self, embed_dim=384, n_heads=6, n_encoder_layers=3, n_decoder_layers=3,  # comme dans foundad paper (nb de layer)
-                 mlp_ratio=4, dropout=0.1, n_tokens=256):
+                 mlp_ratio=4, dropout=0.1, n_tokens=256, encoder_final_norm=False):
         super().__init__()
         self.embed_dim = embed_dim
         layer_args = dict(d_model=embed_dim, nhead=n_heads, dim_feedforward=embed_dim * mlp_ratio,
                           dropout=dropout, batch_first=True, norm_first=True)  # pre-norm: more stable training
 
+        # encoder_final_norm: LayerNorm on the encoder output (= memory of the decoder cross-attention). In pre-norm
+        # the residual stream is never normalised, and the decoder uses the memory as is for keys / values.
+        # False = previous architecture (old checkpoints load); True = standard pre-norm transformer.
         self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
-                                                         num_layers=n_encoder_layers)
+                                                         num_layers=n_encoder_layers,
+                                                         norm=nn.LayerNorm(embed_dim) if encoder_final_norm else None)
         self.transformer_decoder = nn.TransformerDecoder(nn.TransformerDecoderLayer(**layer_args),
                                                          num_layers=n_decoder_layers)
 
@@ -377,5 +381,6 @@ def build_models(cfg, device):
     tr = FeatureTransformer(embed_dim=enc.out_channels, n_heads=cfg["n_heads"],
                             n_encoder_layers=cfg["n_encoder_layers"],
                             n_decoder_layers=cfg["n_decoder_layers"],
-                            dropout=cfg["dropout"], n_tokens=enc.grid_size ** 2).to(device)
+                            dropout=cfg["dropout"], n_tokens=enc.grid_size ** 2,
+                            encoder_final_norm=cfg.get("encoder_final_norm", False)).to(device)  # .get: old checkpoints have no such key
     return enc, tr

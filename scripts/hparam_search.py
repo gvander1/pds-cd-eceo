@@ -1,0 +1,389 @@
+"""Hyperparameter search for the FeatureTransformer trained on the WHOLE train set (changed + unchanged):
+does encoder + transformer beat the encoder alone (raw)?
+
+One stage per call, so other encoders can be run between stages. Each (data, encoder) has its own folder
+logs/hparam_search/<data>-<encoder>/ ; runs already done are skipped (re-launch = resume).
+
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 0
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 1
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 2
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 3
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage all     # 0 -> 3 in one go
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --summary     # only rewrites summary.md
+    add --dry-run to any stage to print the train.py commands without running them
+
+Stage 0: SOCLE x seeds 0, 1, 2 x encoder_final_norm false / true (6 runs). Gives the seed noise and fixes
+         encoder_final_norm for the later stages (true only if it beats false by more than the seed sd).
+Stage 1: one factor at a time around the SOCLE (STAGE1 list, seed 0).
+Stage 2: lr / pct_start / epochs / layers set to their stage-1 best when it beats the socle by more than the
+         noise of a single-run difference (sqrt(2) x seed sd), then a 2 x 2 x 2 grid on the regularisation
+         (dropout, weight decay, augment), seed 0.
+Stage 3: top 3 configs of stages 1-2 on seeds 1 and 2, then evaluate.py --split test --thr-split val on those
+         3 configs and on the socle (3 seeds each). The configs are chosen on val: test is the unbiased check.
+
+Score = val AP of the model, mean of the last 5 epochs (written by train.py in <checkpoint>.json).
+The raw score (copy T1) is the same for every run of a (data, encoder) pair.
+"""
+import argparse
+import itertools
+import json
+import math
+import os
+import re
+import statistics
+import subprocess
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Common to EVERY run (passed explicitly, so a later change of base.yaml cannot change the search silently)
+FIXED = {
+    "train_unchanged_only": False,   # whole train set: changed + unchanged crops
+    "batch_size": 16,
+    "div_factor": 25,                # OneCycle: starts at lr / 25, warm-up, cosine annealing
+    "beta2": 0.999,
+    "preload": True,
+}
+# n_heads per encoder: head dim 64 everywhere (fixed, not searched)
+HEADS = {"dinov2_vits14": 6, "dinov3_vits16": 6, "dinov3_vitb16": 12, "resnet50_l3": 16,
+         "dinov3_vitl16": 16, "dinov3_vitl16_sat": 16, "sam_vitb": 4,
+         "clip_vitb16": 12, "clip_vitl14": 16, "smarties_vitb": 12, "smarties_vitl": 16, "anysat": 12}
+
+# Reference config; every searched config = SOCLE + a few overrides
+SOCLE = {"lr": 3e-4, "weight_decay": 1e-2, "pct_start": 0.1, "epochs": 100,
+         "n_encoder_layers": 3, "n_decoder_layers": 3, "dropout": 0.0, "augment": False}
+
+# Stage 1: one factor at a time (comment a line out to skip it)
+STAGE1 = [
+    ("lr",           {"lr": 1e-4}),
+    ("lr",           {"lr": 1e-3}),
+    ("weight_decay", {"weight_decay": 0.0}),
+    ("weight_decay", {"weight_decay": 5e-2}),
+    ("pct_start",    {"pct_start": 0.3}),
+    ("epochs",       {"epochs": 50}),
+    ("epochs",       {"epochs": 200}),
+    ("layers",       {"n_encoder_layers": 1, "n_decoder_layers": 1}),
+    ("layers",       {"n_encoder_layers": 6, "n_decoder_layers": 6}),
+    ("layers",       {"n_encoder_layers": 3, "n_decoder_layers": 1}),
+    ("layers",       {"n_encoder_layers": 1, "n_decoder_layers": 3}),
+    ("dropout",      {"dropout": 0.1}),
+    ("dropout",      {"dropout": 0.2}),
+    ("augment",      {"augment": True}),
+]
+OPTIM_FACTORS = ("lr", "pct_start", "epochs", "layers")   # stage 2: kept at their best value if above noise
+SEEDS = (0, 1, 2)
+TOP_K = 3
+
+
+# ---------------------------------------------------------------------------------------------------------------
+def make_cfg(over, norm):
+    return {**SOCLE, **over, "encoder_final_norm": norm}
+
+
+def key(cfg):
+    return json.dumps(cfg, sort_keys=True)
+
+
+def short(c):
+    return (f"lr={c['lr']:g} wd={c['weight_decay']:g} pct={c['pct_start']:g} ep={c['epochs']} "
+            f"L={c['n_encoder_layers']}/{c['n_decoder_layers']} drop={c['dropout']:g} "
+            f"aug={int(c['augment'])} norm={int(c['encoder_final_norm'])}")
+
+
+def to_arg(v):
+    return str(v).lower() if isinstance(v, bool) else str(v)
+
+
+def ap(r, which="last5_mean", method="model", m="ap"):
+    return r[which][f"val/{m}_{method}"]
+
+
+class Search:
+    def __init__(self, args):
+        self.args = args
+        self.dir = ROOT / "logs" / "hparam_search" / f"{args.data}-{args.encoder}"
+        self.res_file, self.test_file = self.dir / "results.jsonl", self.dir / "tests.jsonl"
+        self.records = self._load(self.res_file)
+        self.tests = {t["run_name"]: t for t in self._load(self.test_file)}
+        self.durations = []
+
+    @staticmethod
+    def _load(path):
+        return [json.loads(l) for l in path.read_text().splitlines() if l.strip()] if path.exists() else []
+
+    def find(self, cfg, seed):
+        k = key(cfg)
+        return next((r for r in self.records if r["key"] == k and r["seed"] == seed), None)
+
+    # ------------------------------------------------------------------ running
+    def train(self, cfg, seed, stage, name):
+        if self.find(cfg, seed):
+            return self.find(cfg, seed)
+        a = self.args
+        cmd = [sys.executable, "scripts/train.py", "--data", a.data, "--encoder", a.encoder,
+               "--n_heads", str(a.n_heads), "--seed", str(seed)]
+        for k, v in {**FIXED, **cfg}.items():
+            cmd += [f"--{k}", to_arg(v)]
+        if a.dry_run:
+            print(f"[stage {stage} | {name} | seed {seed}]\n  " + " ".join(cmd))
+            return None
+        self.dir.joinpath("runs").mkdir(parents=True, exist_ok=True)
+        n = len(self.records)
+        eta = f" | ~{statistics.mean(self.durations) / 60:.0f} min/run" if self.durations else ""
+        print(f"\n[stage {stage} | {name} | seed {seed}] {short(cfg)} | {datetime.now():%H:%M}{eta}", flush=True)
+        log = self.dir / "runs" / f"{n:03d}-s{stage}-{name}-seed{seed}.log"
+        t0, ckpt = time.time(), None
+        env = {**os.environ, "WANDB_TAGS": f"hparam_search,stage{stage}"}
+        with open(log, "w") as f:
+            f.write(" ".join(cmd) + "\n\n")
+            p = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+            for line in p.stdout:
+                f.write(line)
+                m = re.match(r"checkpoint saved: (\S+)", line)
+                if m:
+                    ckpt = Path(m.group(1))
+            p.wait()
+        self.durations.append(time.time() - t0)
+        if p.returncode != 0 or ckpt is None or not ckpt.with_suffix(".json").exists():
+            print(f"  !! train.py FAILED (exit {p.returncode}), see {log}")
+            return None
+        res = json.loads(ckpt.with_suffix(".json").read_text())
+        rec = {"stage": stage, "name": name, "seed": seed, "key": key(cfg), "search_cfg": cfg,
+               "run_name": res["run_name"], "checkpoint": res["checkpoint"],
+               "last": res["last"], "last5_mean": res["last5_mean"], "best": res["best"],
+               "best_epoch": res["best_epoch"]}
+        self.records.append(rec)
+        with open(self.res_file, "a") as f:
+            f.write(json.dumps(rec, default=str) + "\n")
+        print(f"  val AP model {ap(rec):.3f} (raw {ap(rec, 'last', 'raw'):.3f}) | "
+              f"AUROC model {ap(rec, m='auroc'):.3f} (raw {ap(rec, 'last', 'raw', 'auroc'):.3f})", flush=True)
+        self.write_summary()
+        return rec
+
+    def evaluate_test(self, rec):
+        if rec["run_name"] in self.tests:
+            return
+        cmd = [sys.executable, "scripts/evaluate.py", "--ckpt", rec["checkpoint"], "--split", "test", "--thr-split", "val"]
+        if self.args.dry_run:
+            print("  " + " ".join(cmd))
+            return
+        print(f"\n[test] {rec['name']} seed {rec['seed']} ({rec['run_name']})", flush=True)
+        out = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        (self.dir / "runs" / f"test-{rec['run_name']}.log").write_text(" ".join(cmd) + "\n\n" + out.stdout)
+        if out.returncode != 0:
+            print(f"  !! evaluate.py FAILED, see runs/test-{rec['run_name']}.log")
+            return
+        vals = {m.group(1): float(m.group(2)) for line in out.stdout.splitlines()
+                if (m := re.match(r"^(test/\S+)\s+(-?[\d.]+(?:e-?\d+)?)$", line.strip()))}
+        t = {"run_name": rec["run_name"], "key": rec["key"], "seed": rec["seed"], **vals}
+        self.tests[rec["run_name"]] = t
+        with open(self.test_file, "a") as f:
+            f.write(json.dumps(t) + "\n")
+        self.write_summary()
+
+    # ------------------------------------------------------------------ decisions
+    def stage0_groups(self):
+        return {norm: [r for s in SEEDS if (r := self.find(make_cfg({}, norm), s))] for norm in (False, True)}
+
+    def noise_and_norm(self, verbose=True):
+        """seed sd (of the chosen norm) and encoder_final_norm decided from stage 0 (or forced with --final-norm)."""
+        g = self.stage0_groups()
+        if any(len(v) < 2 for v in g.values()):
+            if self.args.dry_run:
+                return 0.02, (self.args.final_norm or False)
+            sys.exit("stage 0 not finished (needs >= 2 seeds per norm option): run --stage 0 first")
+        mean = {n: statistics.mean(ap(r) for r in v) for n, v in g.items()}
+        sd = {n: statistics.stdev(ap(r) for r in v) for n, v in g.items()}
+        pooled = math.sqrt((sd[False] ** 2 + sd[True] ** 2) / 2)
+        if self.args.final_norm is not None:
+            norm, why = self.args.final_norm, "forced with --final-norm"
+        else:
+            norm = mean[True] - mean[False] > pooled
+            why = f"true - false = {mean[True] - mean[False]:+.3f} vs seed sd {pooled:.3f}"
+        if verbose:
+            print(f"stage 0: AP no-norm {mean[False]:.3f} ± {sd[False]:.3f} | norm {mean[True]:.3f} ± {sd[True]:.3f}"
+                  f" -> encoder_final_norm = {norm} ({why})")
+        return max(sd[norm], 1e-3), norm
+
+    # ------------------------------------------------------------------ stages
+    def stage0(self):
+        for norm, seed in itertools.product((False, True), SEEDS):
+            self.train(make_cfg({}, norm), seed, 0, f"socle-norm{int(norm)}")
+        if not self.args.dry_run:
+            self.noise_and_norm()
+
+    def stage1(self):
+        _, norm = self.noise_and_norm()
+        for i, (name, over) in enumerate(STAGE1):
+            self.train(make_cfg(over, norm), 0, 1, f"{i:02d}-{name}")
+
+    def best_of(self, factor, norm):
+        """(best AP, overrides) among the stage-1 runs of this factor (seed 0) that finished."""
+        c = [(ap(r), over) for name, over in STAGE1 if name == factor
+             if (r := self.find(make_cfg(over, norm), 0))]
+        return max(c, key=lambda t: t[0]) if c else None
+
+    def stage2_configs(self, verbose=True):
+        """Stage-2 configs and the decisions behind them (also written to summary.md)."""
+        sd, norm = self.noise_and_norm(verbose=False)
+        base = self.find(make_cfg({}, norm), 0)
+        thr = math.sqrt(2) * sd   # noise of the difference between two single runs
+        kept, notes = {}, []
+        for f in OPTIM_FACTORS:
+            b = self.best_of(f, norm)
+            if b and base and b[0] - ap(base) > thr:
+                kept.update(b[1])
+                notes.append(f"{f}: **{b[1]}** kept (+{b[0] - ap(base):.3f} vs socle > noise {thr:.3f})")
+            else:
+                notes.append(f"{f}: socle value kept" + (f" (best {b[1]}: {b[0] - ap(base):+.3f} vs socle <= noise {thr:.3f})"
+                                                         if b and base else " (no stage-1 run)"))
+        levels = {}
+        for f, socle_val in (("dropout", SOCLE["dropout"]), ("weight_decay", SOCLE["weight_decay"])):
+            b = self.best_of(f, norm)
+            levels[f] = [socle_val] + ([b[1][f]] if b else [])
+        levels["augment"] = [False, True]
+        notes.append(f"regularisation grid: dropout {levels['dropout']}, weight_decay {levels['weight_decay']}, "
+                     f"augment {levels['augment']}")
+        if verbose:
+            print("\n".join("  " + n for n in notes))
+        self.stage2_notes = notes
+        return [(f"grid-drop{d:g}-wd{w:g}-aug{int(a)}", make_cfg({**kept, "dropout": d, "weight_decay": w, "augment": a}, norm))
+                for d, w, a in itertools.product(levels["dropout"], levels["weight_decay"], levels["augment"])]
+
+    def stage2(self):
+        for name, cfg in self.stage2_configs():
+            self.train(cfg, 0, 2, name)
+
+    def top_configs(self):
+        s0 = [r for r in self.records if r["seed"] == 0 and r["stage"] in (1, 2)]
+        if not any(r["stage"] == 2 for r in s0) and not self.args.dry_run:
+            sys.exit("stage 2 not run yet: run --stage 2 first")
+        uniq = {}
+        for r in sorted(s0, key=lambda r: -ap(r)):
+            uniq.setdefault(r["key"], r)
+        return list(uniq.values())[:TOP_K]
+
+    def stage3(self):
+        _, norm = self.noise_and_norm()
+        top = self.top_configs()
+        print("top configs:\n" + "\n".join(f"  {i + 1}. {r['name']}: {short(r['search_cfg'])} (AP {ap(r):.3f})"
+                                           for i, r in enumerate(top)))
+        for i, r in enumerate(top):
+            for seed in SEEDS[1:]:
+                self.train(r["search_cfg"], seed, 3, f"top{i + 1}-{r['name']}")
+        socle = make_cfg({}, norm)
+        for cfg in [r["search_cfg"] for r in top] + [socle]:
+            for seed in SEEDS:
+                if (rec := self.find(cfg, seed)):
+                    self.evaluate_test(rec)
+        self.write_summary()
+
+    # ------------------------------------------------------------------ summary
+    def decisions(self):
+        """Decisions taken so far, in words (top of summary.md)."""
+        g = self.stage0_groups()
+        if any(len(v) < 2 for v in g.values()):
+            return []
+        sd, norm = self.noise_and_norm(verbose=False)
+        mean = {n: statistics.mean(ap(r) for r in v) for n, v in g.items()}
+        L = ["## Decisions", "",
+             f"- Stage 0: seed noise (sd of val AP) = {sd:.3f}; single-run differences below {math.sqrt(2) * sd:.3f} are noise.",
+             f"- Stage 0: encoder_final_norm = **{norm}** (AP {mean[True]:.3f} with vs {mean[False]:.3f} without"
+             + (", forced with --final-norm)" if self.args.final_norm is not None else ")")]
+        if any(r["stage"] == 1 for r in self.records):
+            self.stage2_configs(verbose=False)
+            L += [f"- Stage 2: {n}" for n in self.stage2_notes]
+        if any(r["stage"] == 3 for r in self.records):
+            L += [f"- Stage 3: top {i + 1} = {r['name']} ({short(r['search_cfg'])})" for i, r in enumerate(self.top_configs())]
+        return L + [""]
+
+    def write_summary(self):
+        R = self.records
+        if not R:
+            return
+        raw = {m: statistics.mean(ap(r, "last", "raw", m) for r in R) for m in ("ap", "auroc")}
+        L = [f"# Hyperparameter search — {self.args.data} / {self.args.encoder} (train on changed + unchanged)", "",
+             f"Updated {datetime.now():%Y-%m-%d %H:%M}, {len(R)} runs. Score = val metric, mean of the last 5 epochs.", "",
+             f"**Encoder alone (raw)**: val AP {raw['ap']:.3f}, AUROC {raw['auroc']:.3f}. Δ = model − raw.", ""]
+        L += self.decisions()
+        groups = {}
+        for r in R:
+            groups.setdefault(r["key"], []).append(r)
+
+        def row(rs):
+            aps, aucs = [ap(r) for r in rs], [ap(r, m="auroc") for r in rs]
+            sd = f" ± {statistics.stdev(aps):.3f}" if len(aps) > 1 else ""
+            wins = sum(a > raw["ap"] for a in aps)
+            return (f"{statistics.mean(aps):.3f}{sd} | {statistics.mean(aps) - raw['ap']:+.3f} | "
+                    f"{statistics.mean(aucs):.3f} | {statistics.mean(aucs) - raw['auroc']:+.3f} | "
+                    f"{','.join(str(r['seed']) for r in sorted(rs, key=lambda r: r['seed']))} | {wins}/{len(rs)}")
+
+        head = ["| run | config | AP | ΔAP | AUROC | ΔAUROC | seeds | AP > raw |", "|---|---|---|---|---|---|---|---|"]
+        for stage, title in ((0, "Stage 0 — socle, seed noise, encoder_final_norm"), (1, "Stage 1 — one factor at a time (seed 0)"),
+                             (2, "Stage 2 — combinations (seed 0)")):
+            ks = list(dict.fromkeys(r["key"] for r in R if r["stage"] == stage))
+            if not ks:
+                continue
+            L += [f"## {title}", ""] + head
+            for k in sorted(ks, key=lambda k: -statistics.mean(ap(r) for r in groups[k] if r["stage"] == stage)):
+                rs = [r for r in groups[k] if r["stage"] == stage]
+                L.append(f"| {rs[0]['name']} | {short(rs[0]['search_cfg'])} | {row(rs)} |")
+            L.append("")
+        multi = [g for g in groups.values() if len(g) > 1 and any(r["stage"] == 3 for r in g)]
+        if multi:
+            L += ["## Stage 3 — top configs over 3 seeds", ""] + head
+            for g in sorted(multi, key=lambda g: -statistics.mean(ap(r) for r in g)):
+                L.append(f"| {g[0]['name']} | {short(g[0]['search_cfg'])} | {row(g)} |")
+            L.append("")
+        if self.tests:
+            L += ["## Test (threshold chosen on val)", "",
+                  "| config | seed | AP model | AP raw | AUROC model | AUROC raw | F1 model | F1 raw |",
+                  "|---|---|---|---|---|---|---|---|"]
+            by_run = {r["run_name"]: r for r in R}
+            for t in sorted(self.tests.values(), key=lambda t: (t["key"], t["seed"])):
+                r = by_run.get(t["run_name"])
+                g = lambda k: f"{t[k]:.3f}" if k in t else "-"
+                L.append(f"| {r['name'] if r else '?'}: {short(r['search_cfg']) if r else ''} | {t['seed']} | "
+                         f"{g('test/ap_model')} | {g('test/ap_raw')} | {g('test/auroc_model')} | {g('test/auroc_raw')} | "
+                         f"{g('test/f1_model')} | {g('test/f1_raw')} |")
+            L.append("")
+        L.append("Single-run differences below ~sqrt(2) x the stage-0 seed sd are noise. "
+                 "Configs are chosen on val, so their val gain is optimistic: trust stage 3 and test.")
+        self.dir.mkdir(parents=True, exist_ok=True)
+        (self.dir / "summary.md").write_text("\n".join(L) + "\n")
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--data", required=True, choices=["hiucd", "levir"])
+    p.add_argument("--encoder", required=True)
+    p.add_argument("--stage", choices=["0", "1", "2", "3", "all"], help="all = stages 0 to 3 one after the other")
+    p.add_argument("--summary", action="store_true", help="only rewrite summary.md")
+    p.add_argument("--n-heads", type=int, help="default: HEADS[encoder] (head dim 64)")
+    p.add_argument("--final-norm", type=lambda s: s.lower() == "true", default=None,
+                   help="true / false: force encoder_final_norm for stages 1-3 instead of the stage-0 decision")
+    p.add_argument("--dry-run", action="store_true")
+    args = p.parse_args()
+    args.n_heads = args.n_heads or HEADS.get(args.encoder)
+    if args.n_heads is None:
+        p.error(f"no default n_heads for {args.encoder}: pass --n-heads")
+    s = Search(args)
+    if args.summary:
+        s.write_summary()
+    elif args.stage is None:
+        p.error("--stage or --summary required")
+    else:
+        stages = range(4) if args.stage == "all" else [int(args.stage)]
+        for st in stages:
+            print(f"\n===== {args.data} / {args.encoder} | n_heads {args.n_heads} | stage {st} | folder {s.dir} =====")
+            [s.stage0, s.stage1, s.stage2, s.stage3][st]()
+            s.write_summary()
+    print(f"summary: {s.dir / 'summary.md'}")
+
+
+if __name__ == "__main__":
+    main()
