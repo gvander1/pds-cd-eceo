@@ -52,10 +52,19 @@ def main():
                     {"params": no_decay, "weight_decay": 0.0}]
     opt = torch.optim.AdamW(param_groups, lr=cfg["lr"], betas=(0.9, cfg["beta2"]))
 
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], pct_start=cfg["pct_start"],
-                                                div_factor=cfg["div_factor"],
-                                                total_steps=cfg["epochs"] * len(train_loader))
+    if cfg["schedule"] == "onecycle":
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], pct_start=cfg["pct_start"],
+                                                    div_factor=cfg["div_factor"],
+                                                    total_steps=cfg["epochs"] * len(train_loader))
+    elif cfg["schedule"] == "constant":
+        # linear warm-up, then constant lr: the model at epoch N does not depend on the total number of epochs,
+        # so the best epoch on val (save_best) is a real early-stopping point
+        warmup = max(1, int(cfg["warmup_epochs"] * len(train_loader)))
+        sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / warmup))
+    else:
+        raise ValueError(f"Unknown schedule {cfg['schedule']!r} (onecycle | constant)")
     history = []  # per-epoch val metrics, written to <checkpoint>.json at the end (read by hparam_search.py)
+    best_ap, best_state = -1.0, None  # save_best: transformer weights at the best val AP epoch
     for ep in range(cfg["epochs"]):
         tr.train() #turns on trainnf mode : dropout active
         enc.eval() #keeps the encoder in inference mode because the evaluation at the end of each epoch also calls .eval(), and the next epoch must switch the transformer back to .train()
@@ -88,15 +97,21 @@ def main():
                "train/kept_crop_frac": kept / len(train_loader),
                "lr": sched.get_last_lr()[0],
                "val/feat_loss_unchanged": val["feat_loss_unchanged"],           # x_hat vs y, unchanged patches only
-               "val/feat_loss_unchanged_raw": val["feat_loss_unchanged_raw"]}   # x vs y (copy T1), same patches
+               "val/feat_loss_unchanged_raw": val["feat_loss_unchanged_raw"],   # x vs y (copy T1), same patches
+               "val/feat_loss_changed": val["feat_loss_changed"],               # x_hat vs y, changed patches (>= 50 % changed)
+               "val/feat_loss_changed_raw": val["feat_loss_changed_raw"]}       # x vs y, same patches
         #log builds the dictionary of metrics to log to WandB, including the average training loss, the current learning rate, and the validation feature loss
         for m in METHODS:
             for k, v in separability_torch(val[m], val["labels"]).items():
                 log[f"val/{k}_{m}"] = v
         wandb.log(log)
         history.append(log)
+        if cfg["save_best"] and log["val/ap_model"] > best_ap:
+            best_ap = log["val/ap_model"]
+            best_state = {k: v.detach().cpu().clone() for k, v in tr.state_dict().items()}
         print(f"epoch {ep:3d} | train {log['train/loss']:.4f} | val unchanged {log['val/feat_loss_unchanged']:.4f} "
-              f"(raw {log['val/feat_loss_unchanged_raw']:.4f}) | "
+              f"(raw {log['val/feat_loss_unchanged_raw']:.4f}) | changed {log['val/feat_loss_changed']:.4f} "
+              f"(raw {log['val/feat_loss_changed_raw']:.4f}) | "
               f"AUROC model {log['val/auroc_model']:.3f} raw {log['val/auroc_raw']:.3f}")
 
     ckpt_dir = ROOT / "checkpoints"
@@ -106,6 +121,14 @@ def main():
     torch.save({"transformer": tr.state_dict(), "cfg": cfg, "train_run_id": run.id,
                 "train_run_name": run_name}, ckpt_path)
     run.summary["checkpoint"] = str(ckpt_path)
+    best_path = None
+    if cfg["save_best"]:
+        best_path = ckpt_dir / f"{run_name}-best.pt"
+        best_ep = max(history, key=lambda h: h["val/ap_model"])["epoch"]
+        torch.save({"transformer": best_state, "cfg": cfg, "train_run_id": run.id,
+                    "train_run_name": f"{run_name}-best", "epoch": best_ep}, best_path)
+        run.summary["best_checkpoint"] = str(best_path)
+        run.summary["best_epoch"] = best_ep
 
     # metrics summary next to the checkpoint: last epoch, mean of the last 5 epochs (val AP jumps ~±0.03
     # between epochs, so the mean is a steadier score), and best epoch on val AP (optimistic, for info only)
@@ -116,7 +139,8 @@ def main():
                "last": {k: history[-1][k] for k in val_keys},
                "last5_mean": {k: sum(h[k] for h in last5) / len(last5) for k in val_keys},
                "best_epoch": best["epoch"], "best": {k: best[k] for k in val_keys},
-               "train_loss_last": history[-1]["train/loss"]}
+               "train_loss_last": history[-1]["train/loss"],
+               "best_checkpoint": str(best_path) if best_path else None}
     ckpt_path.with_suffix(".json").write_text(json.dumps(results, indent=1, default=str))
     if cfg["log_model"]:
         art = wandb.Artifact(f"transformer-{cfg['dataset']}-{cfg['encoder']}", type="model",

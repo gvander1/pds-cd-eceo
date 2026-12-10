@@ -1,6 +1,6 @@
 # Hyperparameter search — hiucd / dinov3_vitb16 (train on changed + unchanged)
 
-Updated 2026-12-10 07:29, 30 runs. Score = val metric, mean of the last 5 epochs.
+Updated 2026-12-10 16:44, 46 runs. Score = val metric, mean of the last 5 epochs.
 
 **Encoder alone (raw)**: val AP 0.336, AUROC 0.886. Δ = model − raw.
 
@@ -16,6 +16,11 @@ Updated 2026-12-10 07:29, 30 runs. Score = val metric, mean of the last 5 epochs
 - Stage 3: top 1 = 01-lr (lr=0.001 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0)
 - Stage 3: top 2 = 04-pct_start (lr=0.0003 wd=0.01 pct=0.3 ep=100 L=3/3 drop=0 aug=0 norm=0)
 - Stage 3: top 3 = 03-weight_decay (lr=0.0003 wd=0.05 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0)
+- Stage 4: top 1 lr = const-lr3e-3 (confirmed on seeds 1, 2 and tested)
+- Stage 4: top 2 lr = const-lr3e-5 (confirmed on seeds 1, 2 and tested)
+- Stage 5: lr used = const-lr3e-3 (best 3-seed mean of stage 4, val AP at the best epoch)
+- Stage 5: top 1 depth = layers-6-6 (confirmed on seeds 1, 2 and tested)
+- Stage 5: top 2 depth = layers-1-1 (confirmed on seeds 1, 2 and tested)
 
 ## Stage 0 — socle, seed noise, encoder_final_norm
 
@@ -60,6 +65,29 @@ Updated 2026-12-10 07:29, 30 runs. Score = val metric, mean of the last 5 epochs
 | 04-pct_start | lr=0.0003 wd=0.01 pct=0.3 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0.278 ± 0.003 | -0.059 | 0.854 | -0.032 | 0,1,2 | 0/3 |
 | 03-weight_decay | lr=0.0003 wd=0.05 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0.278 ± 0.004 | -0.059 | 0.853 | -0.033 | 0,1,2 | 0/3 |
 
+## Stage 4 — constant lr, early stopping on val AP (checkpoint of the best epoch)
+
+Val AP at the best epoch is optimistic (max over epochs of a noisy curve): judge on test.
+
+| run | config | val AP best ep | ΔAP val | best epochs | test AP | ΔAP test | test AUROC | ΔAUROC test | test F1 | ΔF1 test |
+|---|---|---|---|---|---|---|---|---|---|---|
+| const-lr3e-5 | lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.330 ± 0.003 | -0.006 | 0,0,0 | 0.516 | -0.009 | 0.910 | -0.001 | 0.527 | -0.006 |
+| const-lr1e-4 | lr=0.0001 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.324 | -0.013 | 7 | - | - | - | - | - | - |
+| const-lr3e-4 | lr=0.0003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.328 | -0.009 | 1 | - | - | - | - | - | - |
+| const-lr1e-3 | lr=0.001 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.328 | -0.008 | 2 | - | - | - | - | - | - |
+| const-lr3e-3 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.336 ± 0.002 | +0.000 | 9,0,2 | 0.513 | -0.012 | 0.909 | -0.002 | 0.525 | -0.008 |
+
+## Stage 5 — transformer depth, best stage-4 lr, early stopping on val AP
+
+Val AP at the best epoch is optimistic (max over epochs of a noisy curve): judge on test.
+
+| run | config | val AP best ep | ΔAP val | best epochs | test AP | ΔAP test | test AUROC | ΔAUROC test | test F1 | ΔF1 test |
+|---|---|---|---|---|---|---|---|---|---|---|
+| layers-3-3 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0.336 ± 0.002 | +0.000 | 9,0,2 | 0.513 | -0.012 | 0.909 | -0.002 | 0.525 | -0.008 |
+| layers-1-1 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 0.342 ± 0.005 | +0.005 | 20,0,6 | 0.500 | -0.025 | 0.910 | -0.001 | 0.521 | -0.012 |
+| layers-1-3 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/3 drop=0 aug=0 norm=0 sched=constant | 0.328 | -0.008 | 24 | - | - | - | - | - | - |
+| layers-6-6 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 0.341 ± 0.005 | +0.005 | 7,0,2 | 0.522 | -0.003 | 0.910 | -0.001 | 0.532 | -0.001 |
+
 ## Test (threshold chosen on val)
 
 | config | seed | AP model | AP raw | AUROC model | AUROC raw | F1 model | F1 raw |
@@ -76,5 +104,17 @@ Updated 2026-12-10 07:29, 30 runs. Score = val metric, mean of the last 5 epochs
 | 01-lr: lr=0.001 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0 | 0.468 | 0.525 | 0.905 | 0.911 | 0.483 | 0.533 |
 | top1-01-lr: lr=0.001 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 1 | 0.469 | 0.525 | 0.903 | 0.911 | 0.476 | 0.533 |
 | top1-01-lr: lr=0.001 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 2 | 0.465 | 0.525 | 0.903 | 0.911 | 0.473 | 0.533 |
+| layers-1-1 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 0 | 0.512 | 0.525 | 0.912 | 0.911 | 0.529 | 0.533 |
+| layers-1-1 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 1 | 0.512 | 0.525 | 0.909 | 0.911 | 0.527 | 0.533 |
+| layers-1-1 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 2 | 0.475 | 0.525 | 0.908 | 0.911 | 0.507 | 0.533 |
+| const-lr3e-3 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0 | 0.501 | 0.525 | 0.907 | 0.911 | 0.514 | 0.533 |
+| const-lr3e-3 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 1 | 0.524 | 0.525 | 0.911 | 0.911 | 0.535 | 0.533 |
+| const-lr3e-3 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 2 | 0.514 | 0.525 | 0.909 | 0.911 | 0.526 | 0.533 |
+| layers-6-6 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 0 | 0.522 | 0.525 | 0.911 | 0.911 | 0.531 | 0.533 |
+| layers-6-6 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 1 | 0.529 | 0.525 | 0.912 | 0.911 | 0.538 | 0.533 |
+| layers-6-6 (best ep): lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 2 | 0.515 | 0.525 | 0.909 | 0.911 | 0.527 | 0.533 |
+| const-lr3e-5 (best ep): lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 0 | 0.516 | 0.525 | 0.910 | 0.911 | 0.527 | 0.533 |
+| const-lr3e-5 (best ep): lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 1 | 0.516 | 0.525 | 0.910 | 0.911 | 0.526 | 0.533 |
+| const-lr3e-5 (best ep): lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 2 | 0.517 | 0.525 | 0.910 | 0.911 | 0.527 | 0.533 |
 
 Single-run differences below ~sqrt(2) x the stage-0 seed sd are noise. Configs are chosen on val, so their val gain is optimistic: trust stage 3 and test.

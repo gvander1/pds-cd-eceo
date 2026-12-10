@@ -1,0 +1,89 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 40 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --schedule constant --warmup_epochs 1 --save_best true --encoder_final_norm false
+
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261210_114641-33eda983
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run hiucd-dinov3_vitb16-seed0-33eda983
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/33eda983
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+train: 300 samples, 18 batches | val: 944 samples
+epoch   0 | train 0.0718 | val unchanged 0.0686 (raw 0.0660) | changed 0.1187 (raw 0.1210) | AUROC model 0.879 raw 0.886
+epoch   1 | train 0.0721 | val unchanged 0.0666 (raw 0.0660) | changed 0.1200 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch   2 | train 0.0727 | val unchanged 0.0666 (raw 0.0660) | changed 0.1180 (raw 0.1210) | AUROC model 0.882 raw 0.886
+epoch   3 | train 0.0689 | val unchanged 0.0661 (raw 0.0660) | changed 0.1177 (raw 0.1210) | AUROC model 0.881 raw 0.886
+epoch   4 | train 0.0707 | val unchanged 0.0664 (raw 0.0660) | changed 0.1161 (raw 0.1210) | AUROC model 0.878 raw 0.886
+epoch   5 | train 0.0713 | val unchanged 0.0658 (raw 0.0660) | changed 0.1162 (raw 0.1210) | AUROC model 0.879 raw 0.886
+epoch   6 | train 0.0703 | val unchanged 0.0655 (raw 0.0660) | changed 0.1151 (raw 0.1210) | AUROC model 0.880 raw 0.886
+epoch   7 | train 0.0683 | val unchanged 0.0651 (raw 0.0660) | changed 0.1162 (raw 0.1210) | AUROC model 0.886 raw 0.886
+epoch   8 | train 0.0682 | val unchanged 0.0646 (raw 0.0660) | changed 0.1131 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch   9 | train 0.0684 | val unchanged 0.0641 (raw 0.0660) | changed 0.1130 (raw 0.1210) | AUROC model 0.887 raw 0.886
+epoch  10 | train 0.0679 | val unchanged 0.0640 (raw 0.0660) | changed 0.1111 (raw 0.1210) | AUROC model 0.884 raw 0.886
+epoch  11 | train 0.0683 | val unchanged 0.0635 (raw 0.0660) | changed 0.1110 (raw 0.1210) | AUROC model 0.888 raw 0.886
+epoch  12 | train 0.0678 | val unchanged 0.0635 (raw 0.0660) | changed 0.1087 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch  13 | train 0.0652 | val unchanged 0.0631 (raw 0.0660) | changed 0.1090 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch  14 | train 0.0673 | val unchanged 0.0624 (raw 0.0660) | changed 0.1071 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch  15 | train 0.0663 | val unchanged 0.0626 (raw 0.0660) | changed 0.1063 (raw 0.1210) | AUROC model 0.882 raw 0.886
+epoch  16 | train 0.0671 | val unchanged 0.0624 (raw 0.0660) | changed 0.1068 (raw 0.1210) | AUROC model 0.884 raw 0.886
+epoch  17 | train 0.0661 | val unchanged 0.0622 (raw 0.0660) | changed 0.1062 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch  18 | train 0.0657 | val unchanged 0.0618 (raw 0.0660) | changed 0.1058 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch  19 | train 0.0656 | val unchanged 0.0617 (raw 0.0660) | changed 0.1047 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch  20 | train 0.0654 | val unchanged 0.0620 (raw 0.0660) | changed 0.1067 (raw 0.1210) | AUROC model 0.887 raw 0.886
+epoch  21 | train 0.0652 | val unchanged 0.0615 (raw 0.0660) | changed 0.1052 (raw 0.1210) | AUROC model 0.887 raw 0.886
+epoch  22 | train 0.0654 | val unchanged 0.0612 (raw 0.0660) | changed 0.1042 (raw 0.1210) | AUROC model 0.887 raw 0.886
+epoch  23 | train 0.0633 | val unchanged 0.0614 (raw 0.0660) | changed 0.1058 (raw 0.1210) | AUROC model 0.888 raw 0.886
+epoch  24 | train 0.0647 | val unchanged 0.0609 (raw 0.0660) | changed 0.1041 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch  25 | train 0.0647 | val unchanged 0.0611 (raw 0.0660) | changed 0.1048 (raw 0.1210) | AUROC model 0.886 raw 0.886
+epoch  26 | train 0.0653 | val unchanged 0.0609 (raw 0.0660) | changed 0.1031 (raw 0.1210) | AUROC model 0.884 raw 0.886
+epoch  27 | train 0.0645 | val unchanged 0.0609 (raw 0.0660) | changed 0.1027 (raw 0.1210) | AUROC model 0.882 raw 0.886
+epoch  28 | train 0.0635 | val unchanged 0.0612 (raw 0.0660) | changed 0.1018 (raw 0.1210) | AUROC model 0.881 raw 0.886
+epoch  29 | train 0.0619 | val unchanged 0.0601 (raw 0.0660) | changed 0.1019 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch  30 | train 0.0639 | val unchanged 0.0597 (raw 0.0660) | changed 0.1021 (raw 0.1210) | AUROC model 0.885 raw 0.886
+epoch  31 | train 0.0633 | val unchanged 0.0598 (raw 0.0660) | changed 0.1011 (raw 0.1210) | AUROC model 0.883 raw 0.886
+epoch  32 | train 0.0623 | val unchanged 0.0597 (raw 0.0660) | changed 0.1016 (raw 0.1210) | AUROC model 0.886 raw 0.886
+epoch  33 | train 0.0615 | val unchanged 0.0594 (raw 0.0660) | changed 0.1006 (raw 0.1210) | AUROC model 0.882 raw 0.886
+epoch  34 | train 0.0604 | val unchanged 0.0597 (raw 0.0660) | changed 0.0997 (raw 0.1210) | AUROC model 0.878 raw 0.886
+epoch  35 | train 0.0603 | val unchanged 0.0591 (raw 0.0660) | changed 0.1003 (raw 0.1210) | AUROC model 0.884 raw 0.886
+epoch  36 | train 0.0619 | val unchanged 0.0590 (raw 0.0660) | changed 0.0998 (raw 0.1210) | AUROC model 0.886 raw 0.886
+epoch  37 | train 0.0622 | val unchanged 0.0590 (raw 0.0660) | changed 0.0998 (raw 0.1210) | AUROC model 0.882 raw 0.886
+epoch  38 | train 0.0606 | val unchanged 0.0587 (raw 0.0660) | changed 0.0990 (raw 0.1210) | AUROC model 0.882 raw 0.886
+wandb: updating run metadata
+wandb: uploading config.yaml; uploading output.log; uploading wandb-summary.json
+wandb: uploading config.yaml; uploading wandb-summary.json
+wandb: 
+wandb: Run history:
+wandb:                     epoch ▁▁▁▂▂▂▂▂▂▃▃▃▃▃▄▄▄▄▄▄▅▅▅▅▅▅▆▆▆▆▆▇▇▇▇▇▇███
+wandb:                        lr ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+wandb:      train/kept_crop_frac ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+wandb:                train/loss ███▆▇▇▇▆▆▆▆▆▆▄▅▅▅▅▄▄▄▄▄▃▄▄▄▄▃▃▄▃▃▂▂▂▃▃▂▁
+wandb:              val/ap_model ▅█▇▆▃▆▅▇▄▆▅▇▄▅▆▅▅▆▆▅▇▇▅█▅▅▅▃▃▅▄▁▅▄▂▅▇▂▄▅
+wandb:                val/ap_raw ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+wandb:           val/auroc_model ▂▆▄▃▁▂▂▆▅▇▅█▅▆▄▄▅▆▅▅▇▇▇█▆▇▅▄▃▆▆▄▆▄▁▅▇▄▄▅
+wandb:             val/auroc_raw ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+wandb:     val/feat_loss_changed ██▇▇▇▇▆▇▆▆▅▅▄▄▄▃▄▃▃▃▄▃▃▃▃▃▂▂▂▂▂▂▂▂▁▁▁▁▁▁
+wandb: val/feat_loss_changed_raw ▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁▁
+wandb:                        +2 ...
+wandb: 
+wandb: Run summary:
+wandb:      best_checkpoint /home/gaetane/pdsece...
+wandb:           best_epoch 1
+wandb:           checkpoint /home/gaetane/pdsece...
+wandb:                epoch 39
+wandb:                   lr 0.0003
+wandb: train/kept_crop_frac 1
+wandb:           train/loss 0.05876
+wandb:         val/ap_model 0.30962
+wandb:           val/ap_raw 0.33643
+wandb:      val/auroc_model 0.88341
+wandb:                   +5 ...
+wandb: 
+wandb: 🚀 View run hiucd-dinov3_vitb16-seed0-33eda983 at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/33eda983
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 0 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261210_114641-33eda983/logs
+epoch  39 | train 0.0588 | val unchanged 0.0587 (raw 0.0660) | changed 0.0997 (raw 0.1210) | AUROC model 0.883 raw 0.886
+checkpoint saved: /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-dinov3_vitb16-seed0-33eda983.pt
+next: python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-dinov3_vitb16-seed0-33eda983.pt

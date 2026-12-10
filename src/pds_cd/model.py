@@ -375,12 +375,16 @@ def build_encoder(cfg, device=None):
     return enc.to(device) if device is not None else enc
 
 
+def build_transformer(cfg, embed_dim, n_tokens, device):
+    """FeatureTransformer from the config (without building the encoder)."""
+    return FeatureTransformer(embed_dim=embed_dim, n_heads=cfg["n_heads"],
+                              n_encoder_layers=cfg["n_encoder_layers"],
+                              n_decoder_layers=cfg["n_decoder_layers"],
+                              dropout=cfg["dropout"], n_tokens=n_tokens,
+                              encoder_final_norm=cfg.get("encoder_final_norm", False)).to(device)  # .get: old checkpoints have no such key
+
+
 def build_models(cfg, device):
     """Frozen encoder + FeatureTransformer, both built from the config."""
     enc = build_encoder(cfg, device)
-    tr = FeatureTransformer(embed_dim=enc.out_channels, n_heads=cfg["n_heads"],
-                            n_encoder_layers=cfg["n_encoder_layers"],
-                            n_decoder_layers=cfg["n_decoder_layers"],
-                            dropout=cfg["dropout"], n_tokens=enc.grid_size ** 2,
-                            encoder_final_norm=cfg.get("encoder_final_norm", False)).to(device)  # .get: old checkpoints have no such key
-    return enc, tr
+    return enc, build_transformer(cfg, enc.out_channels, enc.grid_size ** 2, device)

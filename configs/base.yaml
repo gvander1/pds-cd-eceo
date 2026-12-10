@@ -21,6 +21,9 @@ weight_decay: 1.0e-2       # on the weight matrices only (not biases, LayerNorm,
 pct_start: 0.1
 div_factor: 25             # OneCycle: starting lr = lr / div_factor
 beta2: 0.999               # AdamW: lower (0.98) = adapts faster
+schedule: onecycle         # onecycle | constant (linear warm-up over warmup_epochs, then constant lr; pct_start / div_factor unused)
+warmup_epochs: 1           # constant schedule only
+save_best: false           # true: also save <run>-best.pt = transformer at the epoch with the best val AP (early stopping)
 augment: false             # flips + 90° rotations on train only (same for both datasets)
 train_unchanged_only: true   # true: loss only on crops with no changed pixel; false: loss on every crop
 num_workers: 4

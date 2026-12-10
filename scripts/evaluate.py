@@ -85,6 +85,8 @@ def main():
         summary[f"{args.split}/oracle_threshold_{m}"] = curves[m]["oracle"]["threshold"]
     summary[f"{args.split}/feat_loss_unchanged"] = ev_err["feat_loss_unchanged"]          # model, unchanged patches
     summary[f"{args.split}/feat_loss_unchanged_raw"] = ev_err["feat_loss_unchanged_raw"]  # copy T1, same patches
+    summary[f"{args.split}/feat_loss_changed"] = ev_err["feat_loss_changed"]              # model, changed patches
+    summary[f"{args.split}/feat_loss_changed_raw"] = ev_err["feat_loss_changed_raw"]      # copy T1, same patches
     run.summary.update(summary)
 
     for k, v in sorted(summary.items()):

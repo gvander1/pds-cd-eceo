@@ -8,7 +8,8 @@ logs/hparam_search/<data>-<encoder>/ ; runs already done are skipped (re-launch 
     python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 1
     python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 2
     python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 3
-    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage all     # 0 -> 3 in one go
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage 4       # short runs, constant lr, early stopping
+    python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --stage all     # 0 -> 4 in one go (done runs skipped)
     python scripts/hparam_search.py --data hiucd --encoder dinov3_vitb16 --summary     # only rewrites summary.md
     add --dry-run to any stage to print the train.py commands without running them
 
@@ -21,7 +22,15 @@ Stage 2: lr / pct_start / epochs / layers set to their stage-1 best when it beat
 Stage 3: top 3 configs of stages 1-2 on seeds 1 and 2, then evaluate.py --split test --thr-split val on those
          3 configs and on the socle (3 seeds each). The configs are chosen on val: test is the unbiased check.
 
-Score = val AP of the model, mean of the last 5 epochs (written by train.py in <checkpoint>.json).
+Stage 4: constant lr (1-epoch warm-up) instead of OneCycle, STAGE4_EPOCHS epochs, checkpoint of the best val-AP epoch
+         kept (early stopping). All STAGE4 lr on seed 0, then the STAGE4_TOP best (val AP at the best epoch) on seeds
+         1 and 2; their best checkpoints (3 seeds) are evaluated on test. Reason: every run peaks
+         slightly above raw early (epochs ~7-26) then degrades; with a constant lr the model at epoch N does not depend
+         on the run length, so the best val epoch is a real stopping point.
+
+Stage 5: transformer depth (STAGE5) with the best stage-4 lr, same protocol as stage 4.
+
+Score = val AP of the model, mean of the last 5 epochs (stages 4-5: best epoch) (written by train.py in <checkpoint>.json).
 The raw score (copy T1) is the same for every run of a (data, encoder) pair.
 """
 import argparse
@@ -74,6 +83,26 @@ STAGE1 = [
     ("dropout",      {"dropout": 0.2}),
     ("augment",      {"augment": True}),
 ]
+# Stage 4: short runs with constant lr + early stopping on val AP (comment a line out to skip it)
+STAGE4_EPOCHS = 40
+STAGE4 = [                       # exploration on seed 0, then the STAGE4_TOP best (val AP at the best epoch) on seeds 1, 2
+    ("const-lr3e-5", {"lr": 3e-5}),
+    ("const-lr1e-4", {"lr": 1e-4}),
+    ("const-lr3e-4", {"lr": 3e-4}),
+    ("const-lr1e-3", {"lr": 1e-3}),
+    ("const-lr3e-3", {"lr": 3e-3}),
+]
+STAGE4_TOP = 2
+STAGE4_FIXED = {"epochs": STAGE4_EPOCHS, "schedule": "constant", "warmup_epochs": 1, "save_best": True}
+# Stage 5: transformer depth, with the best stage-4 lr (best mean over its 3 seeds, val AP at the best epoch),
+# same constant lr + early stopping; exploration on seed 0, then the STAGE5_TOP best on seeds 1, 2, then test
+STAGE5 = [
+    ("layers-1-1", {"n_encoder_layers": 1, "n_decoder_layers": 1}),
+    ("layers-1-3", {"n_encoder_layers": 1, "n_decoder_layers": 3}),
+    ("layers-3-3", {"n_encoder_layers": 3, "n_decoder_layers": 3}),   # = the stage-4 run of the best lr (reused)
+    ("layers-6-6", {"n_encoder_layers": 6, "n_decoder_layers": 6}),
+]
+STAGE5_TOP = 2
 OPTIM_FACTORS = ("lr", "pct_start", "epochs", "layers")   # stage 2: kept at their best value if above noise
 SEEDS = (0, 1, 2)
 TOP_K = 3
@@ -91,7 +120,8 @@ def key(cfg):
 def short(c):
     return (f"lr={c['lr']:g} wd={c['weight_decay']:g} pct={c['pct_start']:g} ep={c['epochs']} "
             f"L={c['n_encoder_layers']}/{c['n_decoder_layers']} drop={c['dropout']:g} "
-            f"aug={int(c['augment'])} norm={int(c['encoder_final_norm'])}")
+            f"aug={int(c['augment'])} norm={int(c['encoder_final_norm'])}"
+            + (f" sched={c['schedule']}" if c.get("schedule", "onecycle") != "onecycle" else ""))
 
 
 def to_arg(v):
@@ -155,7 +185,7 @@ class Search:
         rec = {"stage": stage, "name": name, "seed": seed, "key": key(cfg), "search_cfg": cfg,
                "run_name": res["run_name"], "checkpoint": res["checkpoint"],
                "last": res["last"], "last5_mean": res["last5_mean"], "best": res["best"],
-               "best_epoch": res["best_epoch"]}
+               "best_epoch": res["best_epoch"], "best_checkpoint": res.get("best_checkpoint")}
         self.records.append(rec)
         with open(self.res_file, "a") as f:
             f.write(json.dumps(rec, default=str) + "\n")
@@ -164,23 +194,29 @@ class Search:
         self.write_summary()
         return rec
 
-    def evaluate_test(self, rec):
-        if rec["run_name"] in self.tests:
+    def evaluate_test(self, rec, best=False):
+        """best=True: evaluate the best-val-epoch checkpoint (stage 4) instead of the final one."""
+        test_name = rec["run_name"] + ("-best" if best else "")
+        if test_name in self.tests:
             return
-        cmd = [sys.executable, "scripts/evaluate.py", "--ckpt", rec["checkpoint"], "--split", "test", "--thr-split", "val"]
+        ckpt = rec["best_checkpoint"] if best else rec["checkpoint"]
+        cmd = [sys.executable, "scripts/evaluate.py", "--ckpt", ckpt, "--split", "test", "--thr-split", "val"]
         if self.args.dry_run:
             print("  " + " ".join(cmd))
             return
-        print(f"\n[test] {rec['name']} seed {rec['seed']} ({rec['run_name']})", flush=True)
+        print(f"\n[test] {rec['name']} seed {rec['seed']} ({test_name})", flush=True)
         out = subprocess.run(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-        (self.dir / "runs" / f"test-{rec['run_name']}.log").write_text(" ".join(cmd) + "\n\n" + out.stdout)
+        (self.dir / "runs" / f"test-{test_name}.log").write_text(" ".join(cmd) + "\n\n" + out.stdout)
         if out.returncode != 0:
-            print(f"  !! evaluate.py FAILED, see runs/test-{rec['run_name']}.log")
+            print(f"  !! evaluate.py FAILED, see runs/test-{test_name}.log")
             return
         vals = {m.group(1): float(m.group(2)) for line in out.stdout.splitlines()
                 if (m := re.match(r"^(test/\S+)\s+(-?[\d.]+(?:e-?\d+)?)$", line.strip()))}
-        t = {"run_name": rec["run_name"], "key": rec["key"], "seed": rec["seed"], **vals}
-        self.tests[rec["run_name"]] = t
+        t = {"run_name": test_name, "key": rec["key"], "seed": rec["seed"], "best": best, **vals}
+        print(f"  test AP model {vals.get('test/ap_model', float('nan')):.3f} (raw {vals.get('test/ap_raw', float('nan')):.3f}) | "
+              f"AUROC {vals.get('test/auroc_model', float('nan')):.3f} (raw {vals.get('test/auroc_raw', float('nan')):.3f}) | "
+              f"F1 {vals.get('test/f1_model', float('nan')):.3f} (raw {vals.get('test/f1_raw', float('nan')):.3f})", flush=True)
+        self.tests[test_name] = t
         with open(self.test_file, "a") as f:
             f.write(json.dumps(t) + "\n")
         self.write_summary()
@@ -259,7 +295,7 @@ class Search:
             self.train(cfg, 0, 2, name)
 
     def top_configs(self):
-        s0 = [r for r in self.records if r["seed"] == 0 and r["stage"] in (1, 2)]
+        s0 = [r for r in self.records if r["seed"] == 0 and r["stage"] in (1, 2)]   # stage 4 not part of the top-k
         if not any(r["stage"] == 2 for r in s0) and not self.args.dry_run:
             sys.exit("stage 2 not run yet: run --stage 2 first")
         uniq = {}
@@ -282,6 +318,63 @@ class Search:
                     self.evaluate_test(rec)
         self.write_summary()
 
+    def stage4_cfg(self, over):
+        _, norm = self.noise_and_norm(verbose=False)
+        return make_cfg({**over, **STAGE4_FIXED}, norm)
+
+    def explore_top(self, items, cfg_fn, n_top):
+        """n_top items of the exploration (seed 0), by val AP at the best epoch."""
+        done = [(ap(r, "best"), name, over) for name, over in items if (r := self.find(cfg_fn(over), 0))]
+        return [(name, over) for _, name, over in sorted(done, key=lambda t: -t[0])[:n_top]]
+
+    def explore_confirm_test(self, stage, items, cfg_fn, n_top, what):
+        """Constant-lr protocol: every item on seed 0, the n_top best on seeds 1 and 2, then their best-epoch
+        checkpoints (3 seeds) on test."""
+        for name, over in items:                                    # 1. exploration, seed 0
+            self.train(cfg_fn(over), 0, stage, name)
+        top = self.explore_top(items, cfg_fn, n_top)
+        if not self.args.dry_run:
+            print(f"stage {stage} top {what}: " + ", ".join(
+                f"{n} (val AP best ep {ap(self.find(cfg_fn(o), 0), 'best'):.3f})" for n, o in top))
+        for (name, over), seed in itertools.product(top, SEEDS[1:]):  # 2. confirmation, seeds 1 and 2
+            self.train(cfg_fn(over), seed, stage, name)
+        for name, over in top:                                      # 3. test, best-epoch checkpoints, 3 seeds
+            for seed in SEEDS:
+                if (rec := self.find(cfg_fn(over), seed)) and rec.get("best_checkpoint"):
+                    self.evaluate_test(rec, best=True)
+        self.write_summary()
+
+    def stage4_top(self):
+        return self.explore_top(STAGE4, self.stage4_cfg, STAGE4_TOP)
+
+    def stage4(self):
+        self.noise_and_norm()
+        self.explore_confirm_test(4, STAGE4, self.stage4_cfg, STAGE4_TOP, "lr")
+
+    def best_stage4(self):
+        """Best stage-4 lr: highest mean (over seeds 0-2) of the val AP at the best epoch, among the confirmed lr.
+        Chosen on val only (test is never used to choose)."""
+        cands = []
+        for name, over in self.stage4_top():
+            rs = [r for s in SEEDS if (r := self.find(self.stage4_cfg(over), s))]
+            if len(rs) == len(SEEDS):
+                cands.append((statistics.mean(ap(r, "best") for r in rs), name, over))
+        if not cands:
+            if self.args.dry_run:
+                return "const-lr?", {"lr": SOCLE["lr"]}
+            sys.exit("stage 4 not finished (top lr need 3 seeds): run --stage 4 first")
+        _, name, over = max(cands, key=lambda t: t[0])
+        return name, over
+
+    def stage5_cfg(self, over):
+        return self.stage4_cfg({**self.best_stage4()[1], **over})
+
+    def stage5(self):
+        self.noise_and_norm()
+        name, over = self.best_stage4()
+        print(f"stage 5: lr from stage 4 = {name} {over}")
+        self.explore_confirm_test(5, STAGE5, self.stage5_cfg, STAGE5_TOP, "depth")
+
     # ------------------------------------------------------------------ summary
     def decisions(self):
         """Decisions taken so far, in words (top of summary.md)."""
@@ -299,6 +392,12 @@ class Search:
             L += [f"- Stage 2: {n}" for n in self.stage2_notes]
         if any(r["stage"] == 3 for r in self.records):
             L += [f"- Stage 3: top {i + 1} = {r['name']} ({short(r['search_cfg'])})" for i, r in enumerate(self.top_configs())]
+        if any(r["stage"] == 4 for r in self.records):
+            L += [f"- Stage 4: top {i + 1} lr = {n} (confirmed on seeds 1, 2 and tested)" for i, (n, _) in enumerate(self.stage4_top())]
+        if any(r["stage"] == 5 for r in self.records):
+            L.append(f"- Stage 5: lr used = {self.best_stage4()[0]} (best 3-seed mean of stage 4, val AP at the best epoch)")
+            L += [f"- Stage 5: top {i + 1} depth = {n} (confirmed on seeds 1, 2 and tested)"
+                  for i, (n, _) in enumerate(self.explore_top(STAGE5, self.stage5_cfg, STAGE5_TOP))]
         return L + [""]
 
     def write_summary(self):
@@ -339,15 +438,46 @@ class Search:
             for g in sorted(multi, key=lambda g: -statistics.mean(ap(r) for r in g)):
                 L.append(f"| {g[0]['name']} | {short(g[0]['search_cfg'])} | {row(g)} |")
             L.append("")
+        for stage, title in ((4, "Stage 4 — constant lr, early stopping on val AP (checkpoint of the best epoch)"),
+                             (5, "Stage 5 — transformer depth, best stage-4 lr, early stopping on val AP")):
+            if stage == 5 and any(r["stage"] == 5 for r in R):   # incl. the 3/3 run reused from stage 4
+                names = {key(self.stage5_cfg(o)): n for n, o in STAGE5}
+                s4 = [{**r, "name": names[r["key"]]} for r in R if r["key"] in names]
+            else:
+                s4 = [r for r in R if r["stage"] == stage]
+            if s4:
+                by_test = self.tests
+                L += [f"## {title}", "",
+                      "Val AP at the best epoch is optimistic (max over epochs of a noisy curve): judge on test.", "",
+                      "| run | config | val AP best ep | ΔAP val | best epochs | test AP | ΔAP test | test AUROC | ΔAUROC test | test F1 | ΔF1 test |",
+                      "|---|---|---|---|---|---|---|---|---|---|---|"]
+                for k in dict.fromkeys(r["key"] for r in s4):
+                    g = sorted([r for r in s4 if r["key"] == k], key=lambda r: r["seed"])
+                    bv = [ap(r, "best") for r in g]
+                    ts = [by_test[r["run_name"] + "-best"] for r in g if r["run_name"] + "-best" in by_test]
+
+                    def tm(key):
+                        v = [t[key] for t in ts if key in t]
+                        return statistics.mean(v) if v else float("nan")
+
+                    def f(v, sign=False):
+                        return "-" if math.isnan(v) else (f"{v:+.3f}" if sign else f"{v:.3f}")
+                    sd = f" ± {statistics.stdev(bv):.3f}" if len(bv) > 1 else ""
+                    L.append(f"| {g[0]['name']} | {short(g[0]['search_cfg'])} | {statistics.mean(bv):.3f}{sd} | "
+                             f"{statistics.mean(bv) - raw['ap']:+.3f} | {','.join(str(r['best_epoch']) for r in g)} | "
+                             f"{f(tm('test/ap_model'))} | {f(tm('test/ap_model') - tm('test/ap_raw'), True)} | "
+                             f"{f(tm('test/auroc_model'))} | {f(tm('test/auroc_model') - tm('test/auroc_raw'), True)} | "
+                             f"{f(tm('test/f1_model'))} | {f(tm('test/f1_model') - tm('test/f1_raw'), True)} |")
+                L.append("")
         if self.tests:
             L += ["## Test (threshold chosen on val)", "",
                   "| config | seed | AP model | AP raw | AUROC model | AUROC raw | F1 model | F1 raw |",
                   "|---|---|---|---|---|---|---|---|"]
             by_run = {r["run_name"]: r for r in R}
             for t in sorted(self.tests.values(), key=lambda t: (t["key"], t["seed"])):
-                r = by_run.get(t["run_name"])
+                r = by_run.get(t["run_name"].removesuffix("-best"))
                 g = lambda k: f"{t[k]:.3f}" if k in t else "-"
-                L.append(f"| {r['name'] if r else '?'}: {short(r['search_cfg']) if r else ''} | {t['seed']} | "
+                L.append(f"| {r['name'] if r else '?'}{' (best ep)' if t.get('best') else ''}: {short(r['search_cfg']) if r else ''} | {t['seed']} | "
                          f"{g('test/ap_model')} | {g('test/ap_raw')} | {g('test/auroc_model')} | {g('test/auroc_raw')} | "
                          f"{g('test/f1_model')} | {g('test/f1_raw')} |")
             L.append("")
@@ -361,7 +491,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", required=True, choices=["hiucd", "levir"])
     p.add_argument("--encoder", required=True)
-    p.add_argument("--stage", choices=["0", "1", "2", "3", "all"], help="all = stages 0 to 3 one after the other")
+    p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "all"], help="all = stages 0 to 5 one after the other")
     p.add_argument("--summary", action="store_true", help="only rewrite summary.md")
     p.add_argument("--n-heads", type=int, help="default: HEADS[encoder] (head dim 64)")
     p.add_argument("--final-norm", type=lambda s: s.lower() == "true", default=None,
@@ -377,10 +507,10 @@ def main():
     elif args.stage is None:
         p.error("--stage or --summary required")
     else:
-        stages = range(4) if args.stage == "all" else [int(args.stage)]
+        stages = range(6) if args.stage == "all" else [int(args.stage)]
         for st in stages:
             print(f"\n===== {args.data} / {args.encoder} | n_heads {args.n_heads} | stage {st} | folder {s.dir} =====")
-            [s.stage0, s.stage1, s.stage2, s.stage3][st]()
+            [s.stage0, s.stage1, s.stage2, s.stage3, s.stage4, s.stage5][st]()
             s.write_summary()
     print(f"summary: {s.dir / 'summary.md'}")
 

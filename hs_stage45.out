@@ -1,0 +1,95 @@
+
+===== hiucd / dinov3_vitb16 | n_heads 12 | stage 4 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16 =====
+stage 0: AP no-norm 0.277 ± 0.003 | norm 0.276 ± 0.003 -> encoder_final_norm = False (true - false = -0.002 vs seed sd 0.003)
+
+[stage 4 | const-lr3e-5 | seed 0] lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 11:25
+  val AP model 0.303 (raw 0.336) | AUROC model 0.882 (raw 0.886)
+
+[stage 4 | const-lr1e-4 | seed 0] lr=0.0001 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 11:36 | ~10 min/run
+  val AP model 0.298 (raw 0.336) | AUROC model 0.878 (raw 0.886)
+
+[stage 4 | const-lr3e-4 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 11:46 | ~10 min/run
+  val AP model 0.308 (raw 0.336) | AUROC model 0.883 (raw 0.886)
+
+[stage 4 | const-lr1e-3 | seed 0] lr=0.001 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 11:57 | ~10 min/run
+  val AP model 0.302 (raw 0.336) | AUROC model 0.884 (raw 0.886)
+
+[stage 4 | const-lr3e-3 | seed 0] lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 12:07 | ~10 min/run
+  val AP model 0.190 (raw 0.336) | AUROC model 0.666 (raw 0.886)
+stage 4 top lr: const-lr3e-3 (val AP best ep 0.335), const-lr3e-5 (val AP best ep 0.331)
+
+[stage 4 | const-lr3e-3 | seed 1] lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 12:17 | ~10 min/run
+  val AP model 0.330 (raw 0.336) | AUROC model 0.884 (raw 0.886)
+
+[stage 4 | const-lr3e-3 | seed 2] lr=0.003 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 12:28 | ~10 min/run
+  val AP model 0.039 (raw 0.336) | AUROC model 0.369 (raw 0.886)
+
+[stage 4 | const-lr3e-5 | seed 1] lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 12:38 | ~10 min/run
+  val AP model 0.309 (raw 0.336) | AUROC model 0.882 (raw 0.886)
+
+[stage 4 | const-lr3e-5 | seed 2] lr=3e-05 wd=0.01 pct=0.1 ep=40 L=3/3 drop=0 aug=0 norm=0 sched=constant | 12:49 | ~10 min/run
+  val AP model 0.314 (raw 0.336) | AUROC model 0.883 (raw 0.886)
+
+[test] const-lr3e-3 seed 0 (hiucd-dinov3_vitb16-seed0-af8cec59-best)
+  test AP model 0.501 (raw 0.525) | AUROC 0.907 (raw 0.911) | F1 0.514 (raw 0.533)
+
+[test] const-lr3e-3 seed 1 (hiucd-dinov3_vitb16-seed1-a1323b25-best)
+  test AP model 0.524 (raw 0.525) | AUROC 0.911 (raw 0.911) | F1 0.535 (raw 0.533)
+
+[test] const-lr3e-3 seed 2 (hiucd-dinov3_vitb16-seed2-bf7a5acf-best)
+  test AP model 0.514 (raw 0.525) | AUROC 0.909 (raw 0.911) | F1 0.526 (raw 0.533)
+
+[test] const-lr3e-5 seed 0 (hiucd-dinov3_vitb16-seed0-1bca0548-best)
+  test AP model 0.516 (raw 0.525) | AUROC 0.910 (raw 0.911) | F1 0.527 (raw 0.533)
+
+[test] const-lr3e-5 seed 1 (hiucd-dinov3_vitb16-seed1-8fc087ed-best)
+  test AP model 0.516 (raw 0.525) | AUROC 0.910 (raw 0.911) | F1 0.526 (raw 0.533)
+
+[test] const-lr3e-5 seed 2 (hiucd-dinov3_vitb16-seed2-13eada54-best)
+  test AP model 0.517 (raw 0.525) | AUROC 0.910 (raw 0.911) | F1 0.527 (raw 0.533)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16/summary.md
+
+===== hiucd / dinov3_vitb16 | n_heads 12 | stage 5 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16 =====
+stage 0: AP no-norm 0.277 ± 0.003 | norm 0.276 ± 0.003 -> encoder_final_norm = False (true - false = -0.002 vs seed sd 0.003)
+stage 5: lr from stage 4 = const-lr3e-3 {'lr': 0.003}
+
+[stage 5 | layers-1-1 | seed 0] lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 14:14
+  val AP model 0.328 (raw 0.336) | AUROC model 0.883 (raw 0.886)
+
+[stage 5 | layers-1-3 | seed 0] lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/3 drop=0 aug=0 norm=0 sched=constant | 14:23 | ~9 min/run
+  val AP model 0.311 (raw 0.336) | AUROC model 0.886 (raw 0.886)
+
+[stage 5 | layers-6-6 | seed 0] lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 14:32 | ~9 min/run
+  val AP model 0.325 (raw 0.336) | AUROC model 0.883 (raw 0.886)
+stage 5 top depth: layers-6-6 (val AP best ep 0.343), layers-1-1 (val AP best ep 0.340)
+
+[stage 5 | layers-6-6 | seed 1] lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 14:45 | ~11 min/run
+  val AP model 0.329 (raw 0.336) | AUROC model 0.884 (raw 0.886)
+
+[stage 5 | layers-6-6 | seed 2] lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 14:58 | ~11 min/run
+  val AP model 0.331 (raw 0.336) | AUROC model 0.884 (raw 0.886)
+
+[stage 5 | layers-1-1 | seed 1] lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 15:11 | ~11 min/run
+  val AP model 0.319 (raw 0.336) | AUROC model 0.886 (raw 0.886)
+
+[stage 5 | layers-1-1 | seed 2] lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/1 drop=0 aug=0 norm=0 sched=constant | 15:20 | ~11 min/run
+  val AP model 0.315 (raw 0.336) | AUROC model 0.885 (raw 0.886)
+
+[test] layers-6-6 seed 0 (hiucd-dinov3_vitb16-seed0-fbc5fae8-best)
+  test AP model 0.522 (raw 0.525) | AUROC 0.911 (raw 0.911) | F1 0.531 (raw 0.533)
+
+[test] layers-6-6 seed 1 (hiucd-dinov3_vitb16-seed1-98ddd1d5-best)
+  test AP model 0.529 (raw 0.525) | AUROC 0.912 (raw 0.911) | F1 0.538 (raw 0.533)
+
+[test] layers-6-6 seed 2 (hiucd-dinov3_vitb16-seed2-e8e98093-best)
+  test AP model 0.515 (raw 0.525) | AUROC 0.909 (raw 0.911) | F1 0.527 (raw 0.533)
+
+[test] layers-1-1 seed 0 (hiucd-dinov3_vitb16-seed0-6e038ee9-best)
+  test AP model 0.512 (raw 0.525) | AUROC 0.912 (raw 0.911) | F1 0.529 (raw 0.533)
+
+[test] layers-1-1 seed 1 (hiucd-dinov3_vitb16-seed1-6c374732-best)
+  test AP model 0.512 (raw 0.525) | AUROC 0.909 (raw 0.911) | F1 0.527 (raw 0.533)
+
+[test] layers-1-1 seed 2 (hiucd-dinov3_vitb16-seed2-3fe9f808-best)
+  test AP model 0.475 (raw 0.525) | AUROC 0.908 (raw 0.911) | F1 0.507 (raw 0.533)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16/summary.md

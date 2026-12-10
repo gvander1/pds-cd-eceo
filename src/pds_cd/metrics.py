@@ -12,6 +12,19 @@ from sklearn.metrics import average_precision_score, precision_recall_curve, roc
 from torchmetrics.functional.classification import binary_auroc, binary_average_precision
 from .model import split_tiles
 METHODS = ("model", "raw")
+CHANGED_FRAC = 0.5   # a patch counts as "changed" when >= 50 % of its pixels changed (mixed patches: neither)
+
+
+def patch_loss_sums(pred, y, frac):
+    """Per-patch feature MSE summed over unchanged patches (frac == 0) and changed patches (frac >= CHANGED_FRAC).
+    pred, y: (B, C, h, w) features; frac: (B, 1, h, w) fraction of changed pixels per patch.
+    Returns (sum_unchanged, sum_changed) as floats; the patch counts are frac-only, see patch_counts."""
+    pe = ((pred - y) ** 2).mean(dim=1, keepdim=True)
+    return (pe * (frac == 0)).sum().item(), (pe * (frac >= CHANGED_FRAC)).sum().item()
+
+
+def patch_counts(frac):
+    return (frac == 0).sum().item(), (frac >= CHANGED_FRAC).sum().item()
 
 
 def error_map(pred, target, size):
@@ -35,18 +48,22 @@ def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=F
     errs = {m: [] for m in METHODS}
     labels = []
     unch_sum, unch_n = {m: 0.0 for m in METHODS}, 0.0   # sum of per-patch MSE / number of unchanged patches
+    chg_sum, chg_n = {m: 0.0 for m in METHODS}, 0.0     # same over changed patches (>= CHANGED_FRAC changed)
     for batch in loader:
         im1, im2, cm = batch[0].to(device), batch[1].to(device), batch[2]
         x, y = enc(im1), enc(im2)
         cm = split_tiles(cm, getattr(enc, "tiles", 1))   # full-image encoders return one sample per tile
         x_hat = tr(x)
         frac = F.adaptive_avg_pool2d(cm.to(device).float().unsqueeze(1), y.shape[-2:])   # (B, 1, h, w) changed fraction
-        keep = (frac == 0).float()                                                       # unchanged patches
         for m, pred in (("model", x_hat), ("raw", x)):
-            unch_sum[m] += (((pred - y) ** 2).mean(dim=1, keepdim=True) * keep).sum().item()
+            su, sc = patch_loss_sums(pred, y, frac)
+            unch_sum[m] += su
+            chg_sum[m] += sc
             e = error_map(pred, y, cm.shape[-2:]).flatten()
             errs[m].append(e if on_device else e.cpu())
-        unch_n += keep.sum().item()
+        nu, nc = patch_counts(frac)
+        unch_n += nu
+        chg_n += nc
         labels.append((cm.to(device) if on_device else cm).flatten().to(torch.uint8))
 
     if on_device:
@@ -60,6 +77,8 @@ def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=F
         out = {k: v[idx] for k, v in out.items()}
     out["feat_loss_unchanged"] = unch_sum["model"] / max(unch_n, 1)
     out["feat_loss_unchanged_raw"] = unch_sum["raw"] / max(unch_n, 1)
+    out["feat_loss_changed"] = chg_sum["model"] / max(chg_n, 1)       # x_hat vs y on changed patches: should stay HIGH
+    out["feat_loss_changed_raw"] = chg_sum["raw"] / max(chg_n, 1)     # x vs y (copy T1), same patches
     return out #dic w 5 entries ["model", "raw", "labels", "feat_loss_unchanged", "feat_loss_unchanged_raw"]
 
 def separability(scores, labels):
