@@ -1,0 +1,64 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/levir-clip_vitb16-seed0-980adaea-best.pt --split test --thr-split val
+
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261215_222720-s5ske3ia
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-levir-clip_vitb16-seed0-980adaea-best
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/s5ske3ia
+wandb: updating run metadata
+wandb: uploading media/images/mask/examples/overlay_model_0_8d2b6de20cfde662788e.mask.png; uploading media/images/mask/examples/overlay_model_0_55b7484161ac6a8055c9.mask.png; uploading media/images/examples/overlay_model_0_b04a95ad684bb83ca666.png; uploading media/images/mask/examples/overlay_model_0_95076f3f17f8037a746f.mask.png; uploading media/images/curves/test_0_fb8117a093c3c33b8413.png (+ 19 more)
+wandb: uploading media/images/examples/raw_0_4d1bc88abffd5980402a.png; uploading media/images/examples/model_0_8817775aa0719b62b19e.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.09005
+wandb:                  test/ap_raw 0.1046
+wandb:             test/auroc_model 0.70759
+wandb:               test/auroc_raw 0.76412
+wandb:                test/f1_model 0.16934
+wandb:                  test/f1_raw 0.1939
+wandb:       test/feat_loss_changed 0.4803
+wandb:   test/feat_loss_changed_raw 0.77971
+wandb:     test/feat_loss_unchanged 0.41328
+wandb: test/feat_loss_unchanged_raw 0.624
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-levir-clip_vitb16-seed0-980adaea-best at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/s5ske3ia
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 22 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261215_222720-s5ske3ia/logs
+test/ap_model                    0.0900
+test/ap_raw                      0.1046
+test/auroc_model                 0.7076
+test/auroc_raw                   0.7641
+test/f1_model                    0.1693
+test/f1_raw                      0.1939
+test/feat_loss_changed           0.4803
+test/feat_loss_changed_raw       0.7797
+test/feat_loss_unchanged         0.4133
+test/feat_loss_unchanged_raw     0.6240
+test/oracle_f1_model             0.1700
+test/oracle_f1_raw               0.1940
+test/oracle_threshold_model      0.4723
+test/oracle_threshold_raw        0.7188
+test/precision_model             0.1027
+test/precision_raw               0.1132
+test/pred_pos_frac_model         0.2388
+test/pred_pos_frac_raw           0.3041
+test/recall_model                0.4817
+test/recall_raw                  0.6757
+test/true_pos_frac_model         0.0509
+test/true_pos_frac_raw           0.0509
+val/ap_model                     0.0836
+val/ap_raw                       0.0907
+val/auroc_model                  0.7399
+val/auroc_raw                    0.7778
+val/f1_model                     0.1595
+val/f1_raw                       0.1746
+val/threshold_model              0.4817
+val/threshold_raw                0.7237
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-levir-clip_vitb16-seed0-980adaea-best

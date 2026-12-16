@@ -1,6 +1,6 @@
 # Hyperparameter search — hiucd / dinov3_vitb16 (train on changed + unchanged)
 
-Updated 2026-12-10 16:44, 46 runs. Score = val metric, mean of the last 5 epochs.
+Updated 2026-12-15 12:11, 56 runs. Score = val metric, mean of the last 5 epochs.
 
 **Encoder alone (raw)**: val AP 0.336, AUROC 0.886. Δ = model − raw.
 
@@ -21,6 +21,7 @@ Updated 2026-12-10 16:44, 46 runs. Score = val metric, mean of the last 5 epochs
 - Stage 5: lr used = const-lr3e-3 (best 3-seed mean of stage 4, val AP at the best epoch)
 - Stage 5: top 1 depth = layers-6-6 (confirmed on seeds 1, 2 and tested)
 - Stage 5: top 2 depth = layers-1-1 (confirmed on seeds 1, 2 and tested)
+- Stage 6: best trim = trim20 (confirmed on seeds 1, 2 and tested)
 
 ## Stage 0 — socle, seed noise, encoder_final_norm
 
@@ -88,10 +89,39 @@ Val AP at the best epoch is optimistic (max over epochs of a noisy curve): judge
 | layers-1-3 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=1/3 drop=0 aug=0 norm=0 sched=constant | 0.328 | -0.008 | 24 | - | - | - | - | - | - |
 | layers-6-6 | lr=0.003 wd=0.01 pct=0.1 ep=40 L=6/6 drop=0 aug=0 norm=0 sched=constant | 0.341 ± 0.005 | +0.005 | 7,0,2 | 0.522 | -0.003 | 0.910 | -0.001 | 0.532 | -0.001 |
 
+## Stage 6 — trimmed loss and references (OneCycle lr 3e-4, 100 epochs, final model)
+
+Contrast = loss changed / loss unchanged (val, last-5 mean): detection can improve only if it stays ABOVE the raw contrast. Stage-0 socle for comparison: contrast 1.61 (changed_loss.py), test AP 0.465.
+
+| run | config | seeds | val AP | ΔAP | val AUROC | drop unch. | drop chg. | contrast (raw) | test AP | ΔAP test | test AUROC | ΔAUROC test | test F1 | ΔF1 test |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| trim10 | lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.1 | 0 | 0.300 | -0.036 | 0.861 | 25.6 % | 30.8 % | 1.71 (1.83) | - | - | - | - | - | - |
+| trim20 | lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 0,1,2 | 0.319 ± 0.004 | -0.017 | 0.873 | 24.8 % | 26.6 % | 1.79 (1.83) | 0.482 | -0.043 | 0.901 | -0.010 | 0.481 | -0.053 |
+| trim30 | lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.3 | 0 | 0.317 | -0.019 | 0.878 | 22.1 % | 22.3 % | 1.83 (1.83) | - | - | - | - | - | - |
+| ref-unchanged-only | lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 UNCHANGED-ONLY | 0,1,2 | 0.387 ± 0.003 | +0.051 | 0.893 | 23.7 % | 23.5 % | 1.84 (1.83) | 0.506 | -0.019 | 0.909 | -0.002 | 0.513 | -0.020 |
+| mlp-per-patch | lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 arch=mlp | 0 | 0.290 | -0.046 | 0.860 | 32.6 % | 39.5 % | 1.65 (1.83) | 0.455 | -0.070 | 0.898 | -0.013 | 0.466 | -0.067 |
+
+## Stage 7 — base setup and trimmed loss 20 %: final model vs early stopping (test, threshold from val)
+
+| run | seed | val AP (last 5) | best epoch | val AP best ep | contrast (raw) | test AP final | test AP best ep | test AP raw | test AUROC final / best (raw) | test F1 final / best (raw) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| base | 0 | 0.278 | 7 | 0.346 | 1.61 (1.83) | 0.462 | 0.521 | 0.525 | 0.902 / 0.913 (0.911) | 0.477 / 0.532 (0.533) |
+| trim20 | 0 | 0.318 | 25 | 0.351 | 1.79 (1.83) | 0.479 | 0.508 | 0.525 | 0.901 / 0.907 (0.911) | 0.479 / 0.507 (0.533) |
+
 ## Test (threshold chosen on val)
 
 | config | seed | AP model | AP raw | AUROC model | AUROC raw | F1 model | F1 raw |
 |---|---|---|---|---|---|---|---|
+| mlp-per-patch: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 arch=mlp | 0 | 0.455 | 0.525 | 0.898 | 0.911 | 0.466 | 0.533 |
+| ref-unchanged-only: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 UNCHANGED-ONLY | 0 | 0.504 | 0.525 | 0.908 | 0.911 | 0.510 | 0.533 |
+| ref-unchanged-only: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 UNCHANGED-ONLY | 1 | 0.503 | 0.525 | 0.909 | 0.911 | 0.514 | 0.533 |
+| ref-unchanged-only: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 UNCHANGED-ONLY | 2 | 0.511 | 0.525 | 0.909 | 0.911 | 0.515 | 0.533 |
+| trim20: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 0 | 0.479 | 0.525 | 0.901 | 0.911 | 0.479 | 0.533 |
+| trim20 (best ep): lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 0 | 0.508 | 0.525 | 0.907 | 0.911 | 0.507 | 0.533 |
+| trim20: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 1 | 0.482 | 0.525 | 0.901 | 0.911 | 0.484 | 0.533 |
+| trim20: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 2 | 0.484 | 0.525 | 0.901 | 0.911 | 0.479 | 0.533 |
+| base: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0 | 0.462 | 0.525 | 0.902 | 0.911 | 0.477 | 0.533 |
+| base (best ep): lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0 | 0.521 | 0.525 | 0.913 | 0.911 | 0.532 | 0.533 |
 | socle-norm0: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 0 | 0.462 | 0.525 | 0.902 | 0.911 | 0.477 | 0.533 |
 | socle-norm0: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 1 | 0.465 | 0.525 | 0.901 | 0.911 | 0.471 | 0.533 |
 | socle-norm0: lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 2 | 0.467 | 0.525 | 0.901 | 0.911 | 0.476 | 0.533 |

@@ -18,7 +18,7 @@ from pds_cd.datasets import build_dataset
 from pds_cd.model import build_models
 from pds_cd.model import build_models, split_tiles
 from pds_cd.utils import fixed_rng, get_device, seed_everything
-from pds_cd.metrics import METHODS, collect_errors, separability_torch
+from pds_cd.metrics import METHODS, collect_errors, collect_errors_cached, encode_split, separability_torch
 
 def unchanged_crops(change):
     """change: (B, H, W) pixel change map (1 = change) -> (B,) bool, True for crops with no changed pixel."""
@@ -63,6 +63,7 @@ def main():
         sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda step: min(1.0, (step + 1) / warmup))
     else:
         raise ValueError(f"Unknown schedule {cfg['schedule']!r} (onecycle | constant)")
+    val_feats = None  # cache_val: val encoder features, filled at the first evaluation
     history = []  # per-epoch val metrics, written to <checkpoint>.json at the end (read by hparam_search.py)
     best_ap, best_state = -1.0, None  # save_best: transformer weights at the best val AP epoch
     for ep in range(cfg["epochs"]):
@@ -82,7 +83,15 @@ def main():
             if not keep.any(): #no unchanged crop in this batch: nothing to learn from, skip it
                 sched.step()
                 continue
-            loss = F.mse_loss(tr(x[keep]), y[keep])
+            pe = ((tr(x[keep]) - y[keep]) ** 2).mean(dim=1).flatten()   # per-patch feature error (mean over channels)
+            if cfg["trim_frac"] > 0:
+                # trimmed loss: the trim_frac patches with the highest error (mostly real changes) get no gradient.
+                # At step 0 x_hat = x, so the first ranking is by the raw error ||y - x||.
+                n_keep = max(1, int(round((1 - cfg["trim_frac"]) * pe.numel())))
+                thr = pe.detach().kthvalue(n_keep).values
+                loss = pe[pe.detach() <= thr].mean()
+            else:
+                loss = pe.mean()                      # = F.mse_loss(x_hat, y)
             opt.zero_grad() #clears the gradients of the previous batch
             loss.backward() #compute the gradients of the loss w.r.t. the transformer parameters
             opt.step() #updates the weights 
@@ -91,7 +100,12 @@ def main():
             n_used += 1
 
         with fixed_rng(cfg["eval_seed"]):  # same val crops every epoch, training RNG untouched
-            val = collect_errors(val_loader, enc, tr, device, on_device=True)   # all val pixels, metrics on GPU
+            if cfg["cache_val"]:     # encoder frozen + same crops: val features computed once, only the transformer runs
+                if val_feats is None:
+                    val_feats = encode_split(val_loader, enc, device)
+                val = collect_errors_cached(val_feats, tr, device, on_device=True)
+            else:
+                val = collect_errors(val_loader, enc, tr, device, on_device=True)   # all val pixels, metrics on GPU
         #collect_errors runs the whole val set and retiurns val["model"]: per-pixel error ‖x̂ − y‖² (with transformer), val["raw"]: per-pixel error ‖x − y‖² (without transformer), val["labels"]: ground truth labels, val["feat_loss"]: mean of val["model"] over all pixels
         log = {"epoch": ep, "train/loss": tot / max(n_used, 1),
                "train/kept_crop_frac": kept / len(train_loader),
@@ -99,7 +113,10 @@ def main():
                "val/feat_loss_unchanged": val["feat_loss_unchanged"],           # x_hat vs y, unchanged patches only
                "val/feat_loss_unchanged_raw": val["feat_loss_unchanged_raw"],   # x vs y (copy T1), same patches
                "val/feat_loss_changed": val["feat_loss_changed"],               # x_hat vs y, changed patches (>= 50 % changed)
-               "val/feat_loss_changed_raw": val["feat_loss_changed_raw"]}       # x vs y, same patches
+               "val/feat_loss_changed_raw": val["feat_loss_changed_raw"],       # x vs y, same patches
+               # contrast = loss changed / loss unchanged: must stay ABOVE the raw contrast for detection to improve
+               "val/contrast": val["feat_loss_changed"] / max(val["feat_loss_unchanged"], 1e-12),
+               "val/contrast_raw": val["feat_loss_changed_raw"] / max(val["feat_loss_unchanged_raw"], 1e-12)}
         #log builds the dictionary of metrics to log to WandB, including the average training loss, the current learning rate, and the validation feature loss
         for m in METHODS:
             for k, v in separability_torch(val[m], val["labels"]).items():
@@ -111,7 +128,8 @@ def main():
             best_state = {k: v.detach().cpu().clone() for k, v in tr.state_dict().items()}
         print(f"epoch {ep:3d} | train {log['train/loss']:.4f} | val unchanged {log['val/feat_loss_unchanged']:.4f} "
               f"(raw {log['val/feat_loss_unchanged_raw']:.4f}) | changed {log['val/feat_loss_changed']:.4f} "
-              f"(raw {log['val/feat_loss_changed_raw']:.4f}) | "
+              f"(raw {log['val/feat_loss_changed_raw']:.4f}) | contrast {log['val/contrast']:.2f} "
+              f"(raw {log['val/contrast_raw']:.2f}) | "
               f"AUROC model {log['val/auroc_model']:.3f} raw {log['val/auroc_raw']:.3f}")
 
     ckpt_dir = ROOT / "checkpoints"

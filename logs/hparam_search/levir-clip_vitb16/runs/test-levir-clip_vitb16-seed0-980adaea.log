@@ -1,0 +1,64 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/levir-clip_vitb16-seed0-980adaea.pt --split test --thr-split val
+
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261215_222211-7d6mkl7b
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-levir-clip_vitb16-seed0-980adaea
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/7d6mkl7b
+wandb: updating run metadata
+wandb: uploading media/images/mask/examples/overlay_model_0_0f936b4dff0ed6e77228.mask.png; uploading media/images/hist/test_0_9fbc92e60719ddbec8c0.png; uploading media/images/examples/raw_0_4d1bc88abffd5980402a.png; uploading media/images/mask/examples/overlay_model_0_aefadcd20255e723b2b9.mask.png; uploading media/images/mask/examples/overlay_model_0_1b34cdd101518139fb5b.mask.png (+ 15 more)
+wandb: uploading media/images/examples/raw_0_4d1bc88abffd5980402a.png; uploading media/images/examples/model_0_c7346d0b17a3a98d2265.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.0678
+wandb:                  test/ap_raw 0.1046
+wandb:             test/auroc_model 0.60664
+wandb:               test/auroc_raw 0.76412
+wandb:                test/f1_model 0.13094
+wandb:                  test/f1_raw 0.1939
+wandb:       test/feat_loss_changed 0.3794
+wandb:   test/feat_loss_changed_raw 0.77971
+wandb:     test/feat_loss_unchanged 0.35031
+wandb: test/feat_loss_unchanged_raw 0.624
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-levir-clip_vitb16-seed0-980adaea at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/7d6mkl7b
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 22 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261215_222211-7d6mkl7b/logs
+test/ap_model                    0.0678
+test/ap_raw                      0.1046
+test/auroc_model                 0.6066
+test/auroc_raw                   0.7641
+test/f1_model                    0.1309
+test/f1_raw                      0.1939
+test/feat_loss_changed           0.3794
+test/feat_loss_changed_raw       0.7797
+test/feat_loss_unchanged         0.3503
+test/feat_loss_unchanged_raw     0.6240
+test/oracle_f1_model             0.1323
+test/oracle_f1_raw               0.1940
+test/oracle_threshold_model      0.3927
+test/oracle_threshold_raw        0.7188
+test/precision_model             0.0798
+test/precision_raw               0.1132
+test/pred_pos_frac_model         0.2330
+test/pred_pos_frac_raw           0.3041
+test/recall_model                0.3649
+test/recall_raw                  0.6757
+test/true_pos_frac_model         0.0509
+test/true_pos_frac_raw           0.0509
+val/ap_model                     0.0648
+val/ap_raw                       0.0907
+val/auroc_model                  0.6513
+val/auroc_raw                    0.7778
+val/f1_model                     0.1301
+val/f1_raw                       0.1746
+val/threshold_model              0.4065
+val/threshold_raw                0.7237
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-levir-clip_vitb16-seed0-980adaea

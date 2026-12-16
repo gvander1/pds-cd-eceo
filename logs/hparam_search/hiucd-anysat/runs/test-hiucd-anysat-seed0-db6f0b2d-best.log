@@ -1,0 +1,66 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-anysat-seed0-db6f0b2d-best.pt --split test --thr-split val
+
+Using cache found in /home/gaetane/.cache/torch/hub/gastruc_anysat_main
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261215_154244-x3otiww4
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-hiucd-anysat-seed0-db6f0b2d-best
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/x3otiww4
+wandb: updating run metadata
+wandb: uploading media/images/hist/test_0_2f88327367b05faad50d.png; uploading media/images/mask/examples/overlay_model_0_39962cd5bc9f4f044634.mask.png; uploading media/images/examples/overlay_model_0_4f681d5879bdd4f65539.png; uploading media/images/examples/overlay_model_0_b7267ee5033ab23885e4.png; uploading media/images/mask/examples/overlay_model_0_7a80c8335dcdbb03a38d.mask.png (+ 23 more)
+wandb: uploading media/images/mask/examples/overlay_model_0_39962cd5bc9f4f044634.mask.png; uploading media/images/examples/raw_0_399e05738f27abf8faed.png; uploading media/images/examples/model_0_372411b45beba73180f7.png; uploading media/images/examples/overlay_model_0_ac95cb5da86da567b8e8.png; uploading wandb-summary.json (+ 3 more)
+wandb: uploading media/images/examples/raw_0_399e05738f27abf8faed.png; uploading media/images/examples/model_0_372411b45beba73180f7.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.18816
+wandb:                  test/ap_raw 0.16207
+wandb:             test/auroc_model 0.77455
+wandb:               test/auroc_raw 0.76202
+wandb:                test/f1_model 0.28468
+wandb:                  test/f1_raw 0.2428
+wandb:       test/feat_loss_changed 0.48416
+wandb:   test/feat_loss_changed_raw 0.63579
+wandb:     test/feat_loss_unchanged 0.33845
+wandb: test/feat_loss_unchanged_raw 0.42282
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-hiucd-anysat-seed0-db6f0b2d-best at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/x3otiww4
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 25 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261215_154244-x3otiww4/logs
+test/ap_model                    0.1882
+test/ap_raw                      0.1621
+test/auroc_model                 0.7745
+test/auroc_raw                   0.7620
+test/f1_model                    0.2847
+test/f1_raw                      0.2428
+test/feat_loss_changed           0.4842
+test/feat_loss_changed_raw       0.6358
+test/feat_loss_unchanged         0.3385
+test/feat_loss_unchanged_raw     0.4228
+test/oracle_f1_model             0.2847
+test/oracle_f1_raw               0.2475
+test/oracle_threshold_model      0.5052
+test/oracle_threshold_raw        0.6679
+test/precision_model             0.2090
+test/precision_raw               0.1812
+test/pred_pos_frac_model         0.1370
+test/pred_pos_frac_raw           0.1302
+test/recall_model                0.4463
+test/recall_raw                  0.3679
+test/true_pos_frac_model         0.0641
+test/true_pos_frac_raw           0.0641
+val/ap_model                     0.1155
+val/ap_raw                       0.0982
+val/auroc_model                  0.7059
+val/auroc_raw                    0.6808
+val/f1_model                     0.1948
+val/f1_raw                       0.1645
+val/threshold_model              0.5052
+val/threshold_raw                0.7185
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-hiucd-anysat-seed0-db6f0b2d-best

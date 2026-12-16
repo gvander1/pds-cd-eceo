@@ -1,0 +1,441 @@
+
+##### [1/14] hiucd / dinov3_vits16 | 2026-12-15 10:24
+
+===== hiucd / dinov3_vits16 | n_heads 6 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vits16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vits16 --n_heads 6 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vits16 --n_heads 6 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vits16/summary.md
+
+##### [2/14] hiucd / dinov3_vitb16 | 2026-12-15 10:24
+
+===== hiucd / dinov3_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-dinov3_vitb16-seed0-5b390ca1-best.pt --split test --thr-split val
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16/summary.md
+
+##### [3/14] hiucd / clip_vitb16 | 2026-12-15 10:24
+
+===== hiucd / clip_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-clip_vitb16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder clip_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder clip_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-clip_vitb16/summary.md
+
+##### [4/14] hiucd / smarties_vitb | 2026-12-15 10:24
+
+===== hiucd / smarties_vitb | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-smarties_vitb =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder smarties_vitb --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder smarties_vitb --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-smarties_vitb/summary.md
+
+##### [5/14] hiucd / anysat | 2026-12-15 10:24
+
+===== hiucd / anysat | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-anysat =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder anysat --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder anysat --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-anysat/summary.md
+
+##### [6/14] hiucd / sam_vitb | 2026-12-15 10:24
+
+===== hiucd / sam_vitb | n_heads 4 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-sam_vitb =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder sam_vitb --n_heads 4 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder sam_vitb --n_heads 4 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-sam_vitb/summary.md
+
+##### [7/14] levir / dinov3_vits16 | 2026-12-15 10:24
+
+===== levir / dinov3_vits16 | n_heads 6 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vits16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vits16 --n_heads 6 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vits16 --n_heads 6 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vits16/summary.md
+
+##### [8/14] levir / dinov3_vitb16 | 2026-12-15 10:24
+
+===== levir / dinov3_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitb16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitb16/summary.md
+
+##### [9/14] levir / clip_vitb16 | 2026-12-15 10:24
+
+===== levir / clip_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-clip_vitb16 =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder clip_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder clip_vitb16 --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-clip_vitb16/summary.md
+
+##### [10/14] levir / smarties_vitb | 2026-12-15 10:24
+
+===== levir / smarties_vitb | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-smarties_vitb =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder smarties_vitb --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder smarties_vitb --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-smarties_vitb/summary.md
+
+##### [11/14] levir / anysat | 2026-12-15 10:24
+
+===== levir / anysat | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-anysat =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder anysat --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder anysat --n_heads 12 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-anysat/summary.md
+
+##### [12/14] levir / sam_vitb | 2026-12-15 10:24
+
+===== levir / sam_vitb | n_heads 4 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-sam_vitb =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder sam_vitb --n_heads 4 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder sam_vitb --n_heads 4 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-sam_vitb/summary.md
+
+##### [13/14] hiucd / dinov3_vitl16_sat | 2026-12-15 10:24
+
+===== hiucd / dinov3_vitl16_sat | n_heads 16 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitl16_sat =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitl16_sat --n_heads 16 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitl16_sat --n_heads 16 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitl16_sat/summary.md
+
+##### [14/14] levir / dinov3_vitl16_sat | 2026-12-15 10:24
+
+===== levir / dinov3_vitl16_sat | n_heads 16 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitl16_sat =====
+[stage 7 | base | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vitl16_sat --n_heads 16 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --save_best true --encoder_final_norm false
+[stage 7 | trim20 | seed 0]
+  /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vitl16_sat --n_heads 16 --seed 0 --train_unchanged_only false --batch_size 16 --div_factor 25 --beta2 0.999 --preload true --lr 0.0003 --weight_decay 0.01 --pct_start 0.1 --epochs 100 --n_encoder_layers 3 --n_decoder_layers 3 --dropout 0.0 --augment false --trim_frac 0.2 --save_best true --encoder_final_norm false
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitl16_sat/summary.md
+
+##### [1/14] hiucd / dinov3_vits16 | 2026-12-15 10:24
+
+===== hiucd / dinov3_vits16 | n_heads 6 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vits16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 10:24
+  val AP model 0.252 (raw 0.287) | AUROC model 0.860 (raw 0.889)
+
+[test] base seed 0 (hiucd-dinov3_vits16-seed0-b2261be4)
+  test AP model 0.411 (raw 0.495) | AUROC 0.891 (raw 0.907) | F1 0.437 (raw 0.509)
+
+[test] base seed 0 (hiucd-dinov3_vits16-seed0-b2261be4-best)
+  test AP model 0.468 (raw 0.495) | AUROC 0.905 (raw 0.907) | F1 0.491 (raw 0.509)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 10:53 | ~6 min/run
+  val AP model 0.290 (raw 0.287) | AUROC model 0.880 (raw 0.889)
+
+[test] trim20 seed 0 (hiucd-dinov3_vits16-seed0-9d88cc75)
+  test AP model 0.447 (raw 0.495) | AUROC 0.895 (raw 0.907) | F1 0.460 (raw 0.509)
+
+[test] trim20 seed 0 (hiucd-dinov3_vits16-seed0-9d88cc75-best)
+  test AP model 0.464 (raw 0.495) | AUROC 0.899 (raw 0.907) | F1 0.478 (raw 0.509)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vits16/summary.md
+
+##### [2/14] hiucd / dinov3_vitb16 | 2026-12-15 11:22
+
+===== hiucd / dinov3_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 11:22
+  val AP model 0.278 (raw 0.336) | AUROC model 0.851 (raw 0.886)
+
+[test] base seed 0 (hiucd-dinov3_vitb16-seed0-ad50e5d8)
+  test AP model 0.462 (raw 0.525) | AUROC 0.902 (raw 0.911) | F1 0.477 (raw 0.533)
+
+[test] base seed 0 (hiucd-dinov3_vitb16-seed0-ad50e5d8-best)
+  test AP model 0.521 (raw 0.525) | AUROC 0.913 (raw 0.911) | F1 0.532 (raw 0.533)
+
+[test] trim20 seed 0 (hiucd-dinov3_vitb16-seed0-5b390ca1-best)
+  test AP model 0.508 (raw 0.525) | AUROC 0.907 (raw 0.911) | F1 0.507 (raw 0.533)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitb16/summary.md
+
+##### [3/14] hiucd / clip_vitb16 | 2026-12-15 12:11
+
+===== hiucd / clip_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-clip_vitb16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 12:11
+  val AP model 0.107 (raw 0.106) | AUROC model 0.727 (raw 0.733)
+
+[test] base seed 0 (hiucd-clip_vitb16-seed0-830741de)
+  test AP model 0.164 (raw 0.170) | AUROC 0.791 (raw 0.806) | F1 0.269 (raw 0.285)
+
+[test] base seed 0 (hiucd-clip_vitb16-seed0-830741de-best)
+  test AP model 0.216 (raw 0.170) | AUROC 0.831 (raw 0.806) | F1 0.321 (raw 0.285)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 12:49 | ~12 min/run
+  val AP model 0.095 (raw 0.106) | AUROC model 0.713 (raw 0.733)
+
+[test] trim20 seed 0 (hiucd-clip_vitb16-seed0-44841489)
+  test AP model 0.141 (raw 0.170) | AUROC 0.773 (raw 0.806) | F1 0.251 (raw 0.285)
+
+[test] trim20 seed 0 (hiucd-clip_vitb16-seed0-44841489-best)
+  test AP model 0.172 (raw 0.170) | AUROC 0.807 (raw 0.806) | F1 0.287 (raw 0.285)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-clip_vitb16/summary.md
+
+##### [4/14] hiucd / smarties_vitb | 2026-12-15 13:27
+
+===== hiucd / smarties_vitb | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-smarties_vitb =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 13:27
+  val AP model 0.114 (raw 0.101) | AUROC model 0.716 (raw 0.709)
+
+[test] base seed 0 (hiucd-smarties_vitb-seed0-443ffb0f)
+  test AP model 0.160 (raw 0.223) | AUROC 0.759 (raw 0.814) | F1 0.244 (raw 0.303)
+
+[test] base seed 0 (hiucd-smarties_vitb-seed0-443ffb0f-best)
+  test AP model 0.165 (raw 0.223) | AUROC 0.769 (raw 0.814) | F1 0.255 (raw 0.303)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 14:01 | ~10 min/run
+  val AP model 0.109 (raw 0.101) | AUROC model 0.719 (raw 0.709)
+
+[test] trim20 seed 0 (hiucd-smarties_vitb-seed0-8075c02f)
+  test AP model 0.153 (raw 0.223) | AUROC 0.756 (raw 0.814) | F1 0.241 (raw 0.303)
+
+[test] trim20 seed 0 (hiucd-smarties_vitb-seed0-8075c02f-best)
+  test AP model 0.200 (raw 0.223) | AUROC 0.786 (raw 0.814) | F1 0.277 (raw 0.303)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-smarties_vitb/summary.md
+
+##### [5/14] hiucd / anysat | 2026-12-15 14:35
+
+===== hiucd / anysat | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-anysat =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 14:35
+  val AP model 0.105 (raw 0.098) | AUROC model 0.663 (raw 0.681)
+
+[test] base seed 0 (hiucd-anysat-seed0-5c8911f3)
+  test AP model 0.152 (raw 0.162) | AUROC 0.715 (raw 0.762) | F1 0.235 (raw 0.243)
+
+[test] base seed 0 (hiucd-anysat-seed0-5c8911f3-best)
+  test AP model 0.208 (raw 0.162) | AUROC 0.770 (raw 0.762) | F1 0.283 (raw 0.243)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 15:15 | ~14 min/run
+  val AP model 0.092 (raw 0.098) | AUROC model 0.659 (raw 0.681)
+
+[test] trim20 seed 0 (hiucd-anysat-seed0-db6f0b2d)
+  test AP model 0.135 (raw 0.162) | AUROC 0.711 (raw 0.762) | F1 0.226 (raw 0.243)
+
+[test] trim20 seed 0 (hiucd-anysat-seed0-db6f0b2d-best)
+  test AP model 0.188 (raw 0.162) | AUROC 0.774 (raw 0.762) | F1 0.285 (raw 0.243)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-anysat/summary.md
+
+##### [6/14] hiucd / sam_vitb | 2026-12-15 15:55
+
+===== hiucd / sam_vitb | n_heads 4 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-sam_vitb =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 15:55
+  val AP model 0.130 (raw 0.125) | AUROC model 0.728 (raw 0.738)
+
+[test] base seed 0 (hiucd-sam_vitb-seed0-51b5b33d)
+  test AP model 0.191 (raw 0.187) | AUROC 0.767 (raw 0.786) | F1 0.284 (raw 0.285)
+
+[test] base seed 0 (hiucd-sam_vitb-seed0-51b5b33d-best)
+  test AP model 0.201 (raw 0.187) | AUROC 0.778 (raw 0.786) | F1 0.298 (raw 0.285)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 18:18 | ~114 min/run
+  val AP model 0.120 (raw 0.125) | AUROC model 0.718 (raw 0.738)
+
+[test] trim20 seed 0 (hiucd-sam_vitb-seed0-dd309782)
+  test AP model 0.174 (raw 0.187) | AUROC 0.760 (raw 0.786) | F1 0.272 (raw 0.285)
+
+[test] trim20 seed 0 (hiucd-sam_vitb-seed0-dd309782-best)
+  test AP model 0.199 (raw 0.187) | AUROC 0.787 (raw 0.786) | F1 0.299 (raw 0.285)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-sam_vitb/summary.md
+
+##### [7/14] levir / dinov3_vits16 | 2026-12-15 20:41
+
+===== levir / dinov3_vits16 | n_heads 6 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vits16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 20:41
+  val AP model 0.116 (raw 0.182) | AUROC model 0.796 (raw 0.881)
+
+[test] base seed 0 (levir-dinov3_vits16-seed0-dee91ca0)
+  test AP model 0.129 (raw 0.198) | AUROC 0.751 (raw 0.861) | F1 0.209 (raw 0.298)
+
+[test] base seed 0 (levir-dinov3_vits16-seed0-dee91ca0-best)
+  test AP model 0.185 (raw 0.198) | AUROC 0.848 (raw 0.861) | F1 0.286 (raw 0.298)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 20:58 | ~7 min/run
+  val AP model 0.151 (raw 0.182) | AUROC model 0.821 (raw 0.881)
+
+[test] trim20 seed 0 (levir-dinov3_vits16-seed0-7f5692f7)
+  test AP model 0.172 (raw 0.198) | AUROC 0.791 (raw 0.861) | F1 0.265 (raw 0.298)
+
+[test] trim20 seed 0 (levir-dinov3_vits16-seed0-7f5692f7-best)
+  test AP model 0.201 (raw 0.198) | AUROC 0.858 (raw 0.861) | F1 0.294 (raw 0.298)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vits16/summary.md
+
+##### [8/14] levir / dinov3_vitb16 | 2026-12-15 21:14
+
+===== levir / dinov3_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitb16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 21:14
+  val AP model 0.179 (raw 0.260) | AUROC model 0.825 (raw 0.914)
+
+[test] base seed 0 (levir-dinov3_vitb16-seed0-81502c8e)
+  test AP model 0.158 (raw 0.259) | AUROC 0.769 (raw 0.899) | F1 0.231 (raw 0.366)
+
+[test] base seed 0 (levir-dinov3_vitb16-seed0-81502c8e-best)
+  test AP model 0.243 (raw 0.259) | AUROC 0.877 (raw 0.899) | F1 0.327 (raw 0.366)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 21:40 | ~16 min/run
+  val AP model 0.237 (raw 0.260) | AUROC model 0.845 (raw 0.914)
+
+[test] trim20 seed 0 (levir-dinov3_vitb16-seed0-c5e45c70)
+  test AP model 0.214 (raw 0.259) | AUROC 0.810 (raw 0.899) | F1 0.305 (raw 0.366)
+
+[test] trim20 seed 0 (levir-dinov3_vitb16-seed0-c5e45c70-best)
+  test AP model 0.243 (raw 0.259) | AUROC 0.850 (raw 0.899) | F1 0.345 (raw 0.366)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitb16/summary.md
+
+##### [9/14] levir / clip_vitb16 | 2026-12-15 22:06
+
+===== levir / clip_vitb16 | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-clip_vitb16 =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 22:06
+  val AP model 0.065 (raw 0.091) | AUROC model 0.650 (raw 0.778)
+
+[test] base seed 0 (levir-clip_vitb16-seed0-980adaea)
+  test AP model 0.068 (raw 0.105) | AUROC 0.607 (raw 0.764) | F1 0.131 (raw 0.194)
+
+[test] base seed 0 (levir-clip_vitb16-seed0-980adaea-best)
+  test AP model 0.090 (raw 0.105) | AUROC 0.708 (raw 0.764) | F1 0.169 (raw 0.194)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 22:32 | ~16 min/run
+  val AP model 0.060 (raw 0.091) | AUROC model 0.645 (raw 0.778)
+
+[test] trim20 seed 0 (levir-clip_vitb16-seed0-fce65f15)
+  test AP model 0.065 (raw 0.105) | AUROC 0.608 (raw 0.764) | F1 0.131 (raw 0.194)
+
+[test] trim20 seed 0 (levir-clip_vitb16-seed0-fce65f15-best)
+  test AP model 0.090 (raw 0.105) | AUROC 0.728 (raw 0.764) | F1 0.171 (raw 0.194)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-clip_vitb16/summary.md
+
+##### [10/14] levir / smarties_vitb | 2026-12-15 22:58
+
+===== levir / smarties_vitb | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-smarties_vitb =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 22:58
+  val AP model 0.078 (raw 0.074) | AUROC model 0.739 (raw 0.719)
+
+[test] base seed 0 (levir-smarties_vitb-seed0-12ab69ae)
+  test AP model 0.098 (raw 0.096) | AUROC 0.728 (raw 0.721) | F1 0.172 (raw 0.165)
+
+[test] base seed 0 (levir-smarties_vitb-seed0-12ab69ae-best)
+  test AP model 0.116 (raw 0.096) | AUROC 0.777 (raw 0.721) | F1 0.201 (raw 0.165)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 23:20 | ~13 min/run
+  val AP model 0.086 (raw 0.074) | AUROC model 0.765 (raw 0.719)
+
+[test] trim20 seed 0 (levir-smarties_vitb-seed0-d813c576)
+  test AP model 0.108 (raw 0.096) | AUROC 0.761 (raw 0.721) | F1 0.193 (raw 0.165)
+
+[test] trim20 seed 0 (levir-smarties_vitb-seed0-d813c576-best)
+  test AP model 0.127 (raw 0.096) | AUROC 0.791 (raw 0.721) | F1 0.211 (raw 0.165)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-smarties_vitb/summary.md
+
+##### [11/14] levir / anysat | 2026-12-15 23:43
+
+===== levir / anysat | n_heads 12 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-anysat =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 23:43
+  val AP model 0.180 (raw 0.137) | AUROC model 0.878 (raw 0.790)
+
+[test] base seed 0 (levir-anysat-seed0-9fbdabaf)
+  test AP model 0.194 (raw 0.148) | AUROC 0.862 (raw 0.768) | F1 0.284 (raw 0.218)
+
+[test] base seed 0 (levir-anysat-seed0-9fbdabaf-best)
+  test AP model 0.216 (raw 0.148) | AUROC 0.859 (raw 0.768) | F1 0.300 (raw 0.218)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 00:12 | ~18 min/run
+  val AP model 0.188 (raw 0.137) | AUROC model 0.885 (raw 0.790)
+
+[test] trim20 seed 0 (levir-anysat-seed0-a6520ffd)
+  test AP model 0.215 (raw 0.148) | AUROC 0.873 (raw 0.768) | F1 0.305 (raw 0.218)
+
+[test] trim20 seed 0 (levir-anysat-seed0-a6520ffd-best)
+  test AP model 0.220 (raw 0.148) | AUROC 0.875 (raw 0.768) | F1 0.309 (raw 0.218)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-anysat/summary.md
+
+##### [12/14] levir / sam_vitb | 2026-12-16 00:41
+
+===== levir / sam_vitb | n_heads 4 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-sam_vitb =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 00:41
+  val AP model 0.156 (raw 0.202) | AUROC model 0.844 (raw 0.890)
+
+[test] base seed 0 (levir-sam_vitb-seed0-9400f235)
+  test AP model 0.158 (raw 0.198) | AUROC 0.808 (raw 0.864) | F1 0.231 (raw 0.292)
+
+[test] base seed 0 (levir-sam_vitb-seed0-9400f235-best)
+  test AP model 0.191 (raw 0.198) | AUROC 0.855 (raw 0.864) | F1 0.281 (raw 0.292)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 03:41 | ~168 min/run
+  val AP model 0.178 (raw 0.202) | AUROC model 0.863 (raw 0.890)
+
+[test] trim20 seed 0 (levir-sam_vitb-seed0-6c4282b4)
+  test AP model 0.178 (raw 0.198) | AUROC 0.834 (raw 0.864) | F1 0.267 (raw 0.292)
+
+[test] trim20 seed 0 (levir-sam_vitb-seed0-6c4282b4-best)
+  test AP model 0.198 (raw 0.198) | AUROC 0.860 (raw 0.864) | F1 0.295 (raw 0.292)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-sam_vitb/summary.md
+
+##### [13/14] hiucd / dinov3_vitl16_sat | 2026-12-16 06:42
+
+===== hiucd / dinov3_vitl16_sat | n_heads 16 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitl16_sat =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 06:42
+  val AP model 0.189 (raw 0.176) | AUROC model 0.796 (raw 0.784)
+
+[test] base seed 0 (hiucd-dinov3_vitl16_sat-seed0-d784353e)
+  test AP model 0.328 (raw 0.338) | AUROC 0.842 (raw 0.856) | F1 0.335 (raw 0.388)
+
+[test] base seed 0 (hiucd-dinov3_vitl16_sat-seed0-d784353e-best)
+  test AP model 0.381 (raw 0.338) | AUROC 0.862 (raw 0.856) | F1 0.406 (raw 0.388)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 07:35 | ~24 min/run
+  val AP model 0.198 (raw 0.176) | AUROC model 0.799 (raw 0.784)
+
+[test] trim20 seed 0 (hiucd-dinov3_vitl16_sat-seed0-8538053e)
+  test AP model 0.332 (raw 0.338) | AUROC 0.842 (raw 0.856) | F1 0.357 (raw 0.388)
+
+[test] trim20 seed 0 (hiucd-dinov3_vitl16_sat-seed0-8538053e-best)
+  test AP model 0.354 (raw 0.338) | AUROC 0.855 (raw 0.856) | F1 0.388 (raw 0.388)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/hiucd-dinov3_vitl16_sat/summary.md
+
+##### [14/14] levir / dinov3_vitl16_sat | 2026-12-16 08:29
+
+===== levir / dinov3_vitl16_sat | n_heads 16 | stage 7 | folder /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitl16_sat =====
+
+[stage 7 | base | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 | 08:29
+  val AP model 0.262 (raw 0.340) | AUROC model 0.899 (raw 0.935)
+
+[test] base seed 0 (levir-dinov3_vitl16_sat-seed0-7eb59703)
+  test AP model 0.267 (raw 0.328) | AUROC 0.886 (raw 0.929) | F1 0.349 (raw 0.435)
+
+[test] base seed 0 (levir-dinov3_vitl16_sat-seed0-7eb59703-best)
+  test AP model 0.310 (raw 0.328) | AUROC 0.922 (raw 0.929) | F1 0.420 (raw 0.435)
+
+[stage 7 | trim20 | seed 0] lr=0.0003 wd=0.01 pct=0.1 ep=100 L=3/3 drop=0 aug=0 norm=0 trim=0.2 | 09:14 | ~33 min/run
+  val AP model 0.301 (raw 0.340) | AUROC model 0.922 (raw 0.935)
+
+[test] trim20 seed 0 (levir-dinov3_vitl16_sat-seed0-9e5ea96f)
+  test AP model 0.296 (raw 0.328) | AUROC 0.910 (raw 0.929) | F1 0.390 (raw 0.435)
+
+[test] trim20 seed 0 (levir-dinov3_vitl16_sat-seed0-9e5ea96f-best)
+  test AP model 0.320 (raw 0.328) | AUROC 0.927 (raw 0.929) | F1 0.430 (raw 0.435)
+summary: /home/gaetane/pdseceo/pds-cd-eceo/logs/hparam_search/levir-dinov3_vitl16_sat/summary.md

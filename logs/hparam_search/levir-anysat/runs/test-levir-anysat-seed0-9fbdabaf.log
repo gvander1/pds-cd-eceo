@@ -1,0 +1,66 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/levir-anysat-seed0-9fbdabaf.pt --split test --thr-split val
+
+Using cache found in /home/gaetane/.cache/torch/hub/gastruc_anysat_main
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261216_000158-esfhflyz
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-levir-anysat-seed0-9fbdabaf
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/esfhflyz
+wandb: updating run metadata
+wandb: uploading media/images/hist/val_0_89db80cef3340386273e.png; uploading media/images/hist/test_0_fab765732624f436b872.png; uploading media/images/mask/examples/overlay_model_0_ae264e7a74af1a4ba610.mask.png; uploading media/images/mask/examples/overlay_model_0_8d2b6de20cfde662788e.mask.png; uploading media/images/examples/overlay_model_0_fa5f71f7bc73bfaf20f8.png (+ 19 more)
+wandb: uploading media/images/examples/raw_0_ad2c6d22a9eae1b0c3c8.png; uploading media/images/curves/test_0_9d0258ce01b7e98c3be7.png; uploading media/images/examples/model_0_86fdea0363245beb9f34.png
+wandb: uploading media/images/examples/raw_0_ad2c6d22a9eae1b0c3c8.png; uploading media/images/examples/model_0_86fdea0363245beb9f34.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.1944
+wandb:                  test/ap_raw 0.14757
+wandb:             test/auroc_model 0.86151
+wandb:               test/auroc_raw 0.76804
+wandb:                test/f1_model 0.28408
+wandb:                  test/f1_raw 0.21757
+wandb:       test/feat_loss_changed 0.41795
+wandb:   test/feat_loss_changed_raw 0.73571
+wandb:     test/feat_loss_unchanged 0.28464
+wandb: test/feat_loss_unchanged_raw 0.58207
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-levir-anysat-seed0-9fbdabaf at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/esfhflyz
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 22 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261216_000158-esfhflyz/logs
+test/ap_model                    0.1944
+test/ap_raw                      0.1476
+test/auroc_model                 0.8615
+test/auroc_raw                   0.7680
+test/f1_model                    0.2841
+test/f1_raw                      0.2176
+test/feat_loss_changed           0.4179
+test/feat_loss_changed_raw       0.7357
+test/feat_loss_unchanged         0.2846
+test/feat_loss_unchanged_raw     0.5821
+test/oracle_f1_model             0.2857
+test/oracle_f1_raw               0.2180
+test/oracle_threshold_model      0.3879
+test/oracle_threshold_raw        0.7756
+test/precision_model             0.1913
+test/precision_raw               0.1617
+test/pred_pos_frac_model         0.1468
+test/pred_pos_frac_raw           0.1048
+test/recall_model                0.5513
+test/recall_raw                  0.3326
+test/true_pos_frac_model         0.0509
+test/true_pos_frac_raw           0.0509
+val/ap_model                     0.1804
+val/ap_raw                       0.1374
+val/auroc_model                  0.8780
+val/auroc_raw                    0.7902
+val/f1_model                     0.2710
+val/f1_raw                       0.2091
+val/threshold_model              0.3989
+val/threshold_raw                0.7871
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-levir-anysat-seed0-9fbdabaf

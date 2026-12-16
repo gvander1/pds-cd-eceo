@@ -44,15 +44,46 @@ def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=F
     max_pixels: random subsample of pixels (same positions for both methods) to keep it fast.
     """
     enc.eval()
+
+    def batches():
+        for batch in loader:
+            im1, im2 = batch[0].to(device), batch[1].to(device)
+            cm = split_tiles(batch[2], getattr(enc, "tiles", 1))   # full-image encoders return one sample per tile
+            yield enc(im1), enc(im2), cm
+    return _errors_from_batches(batches(), tr, device, max_pixels, seed, on_device)
+
+
+@torch.no_grad()
+def encode_split(loader, enc, device):
+    """Encoder features of a whole split, computed ONCE: list of (x, y, cm) per batch, kept on the CPU, cm already
+    cut into tiles like the features. The encoder is frozen, so these never change during training; the per-epoch
+    val then only runs the transformer (collect_errors_cached). Same batches and crops as collect_errors, as long
+    as it is called under the same fixed_rng(eval_seed)."""
+    enc.eval()
+    out = []
+    for batch in loader:
+        x, y = enc(batch[0].to(device)), enc(batch[1].to(device))
+        cm = split_tiles(batch[2], getattr(enc, "tiles", 1))
+        out.append((x.cpu(), y.cpu(), cm.to(torch.uint8)))
+    return out
+
+
+@torch.no_grad()
+def collect_errors_cached(feats, tr, device, max_pixels=None, seed=0, on_device=False):
+    """collect_errors on features from encode_split: identical output, without running the encoder again."""
+    batches = ((x.to(device, non_blocking=True), y.to(device, non_blocking=True), cm) for x, y, cm in feats)
+    return _errors_from_batches(batches, tr, device, max_pixels, seed, on_device)
+
+
+def _errors_from_batches(batches, tr, device, max_pixels, seed, on_device):
+    """Shared core of collect_errors / collect_errors_cached. batches yields (x, y, cm): x, y features on device,
+    cm the change map (CPU) cut like the features."""
     tr.eval()
     errs = {m: [] for m in METHODS}
     labels = []
     unch_sum, unch_n = {m: 0.0 for m in METHODS}, 0.0   # sum of per-patch MSE / number of unchanged patches
     chg_sum, chg_n = {m: 0.0 for m in METHODS}, 0.0     # same over changed patches (>= CHANGED_FRAC changed)
-    for batch in loader:
-        im1, im2, cm = batch[0].to(device), batch[1].to(device), batch[2]
-        x, y = enc(im1), enc(im2)
-        cm = split_tiles(cm, getattr(enc, "tiles", 1))   # full-image encoders return one sample per tile
+    for x, y, cm in batches:
         x_hat = tr(x)
         frac = F.adaptive_avg_pool2d(cm.to(device).float().unsqueeze(1), y.shape[-2:])   # (B, 1, h, w) changed fraction
         for m, pred in (("model", x_hat), ("raw", x)):

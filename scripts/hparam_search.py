@@ -29,6 +29,11 @@ Stage 4: constant lr (1-epoch warm-up) instead of OneCycle, STAGE4_EPOCHS epochs
          on the run length, so the best val epoch is a real stopping point.
 
 Stage 5: transformer depth (STAGE5) with the best stage-4 lr, same protocol as stage 4.
+Stage 7: base setup and trimmed loss 20 %, final model and early stopping (best val-AP epoch), on test; for any
+         encoder / dataset without the earlier stages (see scripts/encoder_sweep.py).
+Stage 6: trimmed loss (trim_frac 0.1 / 0.2 / 0.3) on the stage-0 socle, best on 3 seeds; reference with
+         train_unchanged_only true (3 seeds) and per-patch MLP baseline (seed 0); final checkpoints tested.
+         Judged on AP/AUROC vs raw AND on the contrast loss changed / loss unchanged (raw 1.83 on Hi-UCD val).
 
 Score = val AP of the model, mean of the last 5 epochs (stages 4-5: best epoch) (written by train.py in <checkpoint>.json).
 The raw score (copy T1) is the same for every run of a (data, encoder) pair.
@@ -103,6 +108,26 @@ STAGE5 = [
     ("layers-6-6", {"n_encoder_layers": 6, "n_decoder_layers": 6}),
 ]
 STAGE5_TOP = 2
+# Stage 6: trimmed loss (stage-0 socle: OneCycle lr 3e-4, 100 epochs, whole train set) at several trim fractions
+# on seed 0, the STAGE6_TOP best (val AP, last-5 mean) on seeds 1, 2; plus references. Final checkpoints tested.
+STAGE6_TRIM = [
+    ("trim10", {"trim_frac": 0.1}),
+    ("trim20", {"trim_frac": 0.2}),
+    ("trim30", {"trim_frac": 0.3}),
+]
+STAGE6_TOP = 1
+# Stage 7 (any encoder / dataset, no earlier stage needed): base setup and trimmed loss 20 %, both with the
+# best-val-AP checkpoint saved; final AND best-epoch checkpoints evaluated on test. Run for every encoder x dataset
+# by scripts/encoder_sweep.py.
+STAGE7 = [
+    ("base", {}),
+    ("trim20", {"trim_frac": 0.2}),
+]
+STAGE7_SEEDS = (0,)
+STAGE6_REFS = [                  # (name, overrides, seeds)
+    ("ref-unchanged-only", {"train_unchanged_only": True}, (0, 1, 2)),   # ceiling of trimming: oracle removal of changed crops
+    ("mlp-per-patch", {"arch": "mlp"}, (0,)),                           # no context between patches, plain MSE
+]
 OPTIM_FACTORS = ("lr", "pct_start", "epochs", "layers")   # stage 2: kept at their best value if above noise
 SEEDS = (0, 1, 2)
 TOP_K = 3
@@ -121,7 +146,10 @@ def short(c):
     return (f"lr={c['lr']:g} wd={c['weight_decay']:g} pct={c['pct_start']:g} ep={c['epochs']} "
             f"L={c['n_encoder_layers']}/{c['n_decoder_layers']} drop={c['dropout']:g} "
             f"aug={int(c['augment'])} norm={int(c['encoder_final_norm'])}"
-            + (f" sched={c['schedule']}" if c.get("schedule", "onecycle") != "onecycle" else ""))
+            + (f" sched={c['schedule']}" if c.get("schedule", "onecycle") != "onecycle" else "")
+            + (f" trim={c['trim_frac']:g}" if c.get("trim_frac") else "")
+            + (f" arch={c['arch']}" if c.get("arch", "transformer") != "transformer" else "")
+            + (" UNCHANGED-ONLY" if c.get("train_unchanged_only") else ""))
 
 
 def to_arg(v):
@@ -375,6 +403,60 @@ class Search:
         print(f"stage 5: lr from stage 4 = {name} {over}")
         self.explore_confirm_test(5, STAGE5, self.stage5_cfg, STAGE5_TOP, "depth")
 
+    def stage6_cfg(self, over):
+        _, norm = self.noise_and_norm(verbose=False)
+        return make_cfg({**over, "save_best": True}, norm)   # socle (OneCycle 3e-4, 100 ep); best epoch kept for info
+
+    def stage6_top(self):
+        done = [(ap(r), name, over) for name, over in STAGE6_TRIM if (r := self.find(self.stage6_cfg(over), 0))]
+        return [(name, over) for _, name, over in sorted(done, key=lambda t: -t[0])[:STAGE6_TOP]]
+
+    def stage6(self):
+        self.noise_and_norm()
+        for name, over in STAGE6_TRIM:                                       # 1. trim fractions, seed 0
+            self.train(self.stage6_cfg(over), 0, 6, name)
+        top = self.stage6_top()
+        if not self.args.dry_run:
+            print("stage 6 top trim: " + ", ".join(f"{n} (val AP {ap(self.find(self.stage6_cfg(o), 0)):.3f})" for n, o in top))
+        for (name, over), seed in itertools.product(top, SEEDS[1:]):         # 2. best trim, seeds 1 and 2
+            self.train(self.stage6_cfg(over), seed, 6, name)
+        for name, over, seeds in STAGE6_REFS:                                # 3. references
+            for seed in seeds:
+                self.train(self.stage6_cfg(over), seed, 6, name)
+        tested = [(o, SEEDS) for _, o in top] + [(o, seeds) for _, o, seeds in STAGE6_REFS]
+        for over, seeds in tested:                                           # 4. test, final checkpoints
+            for seed in seeds:
+                if (rec := self.find(self.stage6_cfg(over), seed)):
+                    self.evaluate_test(rec)
+        self.write_summary()
+
+    @staticmethod
+    def stage7_cfg(over):
+        # base setup, no final LayerNorm (no effect on ViT-B), best-epoch checkpoint saved. Same dict as the stage-6
+        # trim20 run, so that run is reused for Hi-UCD / ViT-B.
+        return make_cfg({**over, "save_best": True}, False)
+
+    def stage7_rows(self):
+        """One row per stage-7 run (config x seed) with its final and best-epoch test results (None if missing)."""
+        rows = []
+        for name, over in STAGE7:
+            for seed in STAGE7_SEEDS:
+                r = self.find(self.stage7_cfg(over), seed)
+                if r:
+                    rows.append({"name": name, "rec": r, "final": self.tests.get(r["run_name"]),
+                                 "best": self.tests.get(r["run_name"] + "-best")})
+        return rows
+
+    def stage7(self):
+        for name, over in STAGE7:
+            for seed in STAGE7_SEEDS:
+                rec = self.train(self.stage7_cfg(over), seed, 7, name)
+                if rec:
+                    self.evaluate_test(rec)                              # final model
+                    if rec.get("best_checkpoint"):
+                        self.evaluate_test(rec, best=True)               # early stopping
+        self.write_summary()
+
     # ------------------------------------------------------------------ summary
     def decisions(self):
         """Decisions taken so far, in words (top of summary.md)."""
@@ -398,6 +480,8 @@ class Search:
             L.append(f"- Stage 5: lr used = {self.best_stage4()[0]} (best 3-seed mean of stage 4, val AP at the best epoch)")
             L += [f"- Stage 5: top {i + 1} depth = {n} (confirmed on seeds 1, 2 and tested)"
                   for i, (n, _) in enumerate(self.explore_top(STAGE5, self.stage5_cfg, STAGE5_TOP))]
+        if any(r["stage"] == 6 for r in self.records):
+            L += [f"- Stage 6: best trim = {n} (confirmed on seeds 1, 2 and tested)" for n, _ in self.stage6_top()]
         return L + [""]
 
     def write_summary(self):
@@ -469,6 +553,64 @@ class Search:
                              f"{f(tm('test/auroc_model'))} | {f(tm('test/auroc_model') - tm('test/auroc_raw'), True)} | "
                              f"{f(tm('test/f1_model'))} | {f(tm('test/f1_model') - tm('test/f1_raw'), True)} |")
                 L.append("")
+        s6 = [r for r in R if r["stage"] == 6]
+        if s6:
+            def lk(r, k):
+                return r["last5_mean"].get(k)
+
+            def contrast(r, suffix=""):
+                c, u = lk(r, f"val/feat_loss_changed{suffix}"), lk(r, f"val/feat_loss_unchanged{suffix}")
+                return c / u if c is not None and u else float("nan")
+
+            def drop(r, k):
+                m, rw = lk(r, f"val/{k}"), lk(r, f"val/{k}_raw")
+                return 100 * (1 - m / rw) if m is not None and rw else float("nan")
+
+            def f(v, fmt="{:.3f}"):
+                return "-" if v is None or (isinstance(v, float) and math.isnan(v)) else fmt.format(v)
+            L += ["## Stage 6 — trimmed loss and references (OneCycle lr 3e-4, 100 epochs, final model)", "",
+                  "Contrast = loss changed / loss unchanged (val, last-5 mean): detection can improve only if it stays "
+                  "ABOVE the raw contrast. Stage-0 socle for comparison: contrast 1.61 (changed_loss.py), test AP 0.465.", "",
+                  "| run | config | seeds | val AP | ΔAP | val AUROC | drop unch. | drop chg. | contrast (raw) | test AP | ΔAP test | test AUROC | ΔAUROC test | test F1 | ΔF1 test |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+            for k in dict.fromkeys(r["key"] for r in s6):
+                g = sorted([r for r in s6 if r["key"] == k], key=lambda r: r["seed"])
+                aps = [ap(r) for r in g]
+                ts = [self.tests[r["run_name"]] for r in g if r["run_name"] in self.tests]
+
+                def tm(key):
+                    v = [t[key] for t in ts if key in t]
+                    return statistics.mean(v) if v else float("nan")
+                mean = lambda xs: statistics.mean(xs) if xs else float("nan")
+                sd = f" ± {statistics.stdev(aps):.3f}" if len(aps) > 1 else ""
+                L.append(f"| {g[0]['name']} | {short(g[0]['search_cfg'])} | {','.join(str(r['seed']) for r in g)} | "
+                         f"{statistics.mean(aps):.3f}{sd} | {statistics.mean(aps) - raw['ap']:+.3f} | "
+                         f"{statistics.mean(ap(r, m='auroc') for r in g):.3f} | "
+                         f"{f(mean([drop(r, 'feat_loss_unchanged') for r in g]), '{:.1f} %')} | "
+                         f"{f(mean([drop(r, 'feat_loss_changed') for r in g]), '{:.1f} %')} | "
+                         f"{f(mean([contrast(r) for r in g]), '{:.2f}')} ({f(mean([contrast(r, '_raw') for r in g]), '{:.2f}')}) | "
+                         f"{f(tm('test/ap_model'))} | {f(tm('test/ap_model') - tm('test/ap_raw'), '{:+.3f}')} | "
+                         f"{f(tm('test/auroc_model'))} | {f(tm('test/auroc_model') - tm('test/auroc_raw'), '{:+.3f}')} | "
+                         f"{f(tm('test/f1_model'))} | {f(tm('test/f1_model') - tm('test/f1_raw'), '{:+.3f}')} |")
+            L.append("")
+        s7 = self.stage7_rows()
+        if s7 and any(r["rec"]["stage"] == 7 for r in s7):
+            L += ["## Stage 7 — base setup and trimmed loss 20 %: final model vs early stopping (test, threshold from val)", "",
+                  "| run | seed | val AP (last 5) | best epoch | val AP best ep | contrast (raw) | test AP final | test AP best ep | test AP raw | test AUROC final / best (raw) | test F1 final / best (raw) |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|"]
+            for r in s7:
+                rec, fi, be = r["rec"], r["final"] or {}, r["best"] or {}
+                g = lambda t, k: f"{t[k]:.3f}" if k in t else "-"
+                c = rec["last5_mean"]
+                con = (f"{c['val/feat_loss_changed'] / c['val/feat_loss_unchanged']:.2f} "
+                       f"({c['val/feat_loss_changed_raw'] / c['val/feat_loss_unchanged_raw']:.2f})"
+                       if "val/feat_loss_changed" in c else "-")
+                raw_t = fi or be
+                L.append(f"| {r['name']} | {rec['seed']} | {ap(rec):.3f} | {rec['best_epoch']} | {ap(rec, 'best'):.3f} | {con} | "
+                         f"{g(fi, 'test/ap_model')} | {g(be, 'test/ap_model')} | {g(raw_t, 'test/ap_raw')} | "
+                         f"{g(fi, 'test/auroc_model')} / {g(be, 'test/auroc_model')} ({g(raw_t, 'test/auroc_raw')}) | "
+                         f"{g(fi, 'test/f1_model')} / {g(be, 'test/f1_model')} ({g(raw_t, 'test/f1_raw')}) |")
+            L.append("")
         if self.tests:
             L += ["## Test (threshold chosen on val)", "",
                   "| config | seed | AP model | AP raw | AUROC model | AUROC raw | F1 model | F1 raw |",
@@ -491,7 +633,8 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", required=True, choices=["hiucd", "levir"])
     p.add_argument("--encoder", required=True)
-    p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "all"], help="all = stages 0 to 5 one after the other")
+    p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "6", "7", "all"],
+                   help="all = stages 0 to 6 one after the other (stage 7 is run separately, see encoder_sweep.py)")
     p.add_argument("--summary", action="store_true", help="only rewrite summary.md")
     p.add_argument("--n-heads", type=int, help="default: HEADS[encoder] (head dim 64)")
     p.add_argument("--final-norm", type=lambda s: s.lower() == "true", default=None,
@@ -507,10 +650,10 @@ def main():
     elif args.stage is None:
         p.error("--stage or --summary required")
     else:
-        stages = range(6) if args.stage == "all" else [int(args.stage)]
+        stages = range(7) if args.stage == "all" else [int(args.stage)]
         for st in stages:
             print(f"\n===== {args.data} / {args.encoder} | n_heads {args.n_heads} | stage {st} | folder {s.dir} =====")
-            [s.stage0, s.stage1, s.stage2, s.stage3, s.stage4, s.stage5][st]()
+            [s.stage0, s.stage1, s.stage2, s.stage3, s.stage4, s.stage5, s.stage6, s.stage7][st]()
             s.write_summary()
     print(f"summary: {s.dir / 'summary.md'}")
 

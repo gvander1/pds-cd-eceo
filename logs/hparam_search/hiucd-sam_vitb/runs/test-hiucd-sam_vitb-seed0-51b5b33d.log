@@ -1,0 +1,65 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-sam_vitb-seed0-51b5b33d.pt --split test --thr-split val
+
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261215_175008-4b8wkjvu
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-hiucd-sam_vitb-seed0-51b5b33d
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/4b8wkjvu
+wandb: updating run metadata
+wandb: uploading media/images/hist/test_0_f61859b00d04a1fffc8f.png; uploading media/images/mask/examples/overlay_model_0_39962cd5bc9f4f044634.mask.png; uploading media/images/mask/examples/overlay_model_0_e2055c05dc5608ba2dd8.mask.png; uploading media/images/examples/overlay_model_0_3024b9709726e602ff85.png; uploading media/images/mask/examples/overlay_model_0_68b2f3fb0401a98f3db0.mask.png (+ 2 more)
+wandb: uploading media/images/examples/model_0_851922974e0240dd178e.png; uploading media/images/examples/raw_0_72164a7127394f551b16.png; uploading media/images/curves/test_0_cf8620a536d4460be837.png
+wandb: uploading media/images/examples/model_0_851922974e0240dd178e.png; uploading media/images/examples/raw_0_72164a7127394f551b16.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.19116
+wandb:                  test/ap_raw 0.18689
+wandb:             test/auroc_model 0.76732
+wandb:               test/auroc_raw 0.78607
+wandb:                test/f1_model 0.2842
+wandb:                  test/f1_raw 0.28521
+wandb:       test/feat_loss_changed 0.01103
+wandb:   test/feat_loss_changed_raw 0.01599
+wandb:     test/feat_loss_unchanged 0.00701
+wandb: test/feat_loss_unchanged_raw 0.00862
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-hiucd-sam_vitb-seed0-51b5b33d at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/4b8wkjvu
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 17 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261215_175008-4b8wkjvu/logs
+test/ap_model                    0.1912
+test/ap_raw                      0.1869
+test/auroc_model                 0.7673
+test/auroc_raw                   0.7861
+test/f1_model                    0.2842
+test/f1_raw                      0.2852
+test/feat_loss_changed           0.0110
+test/feat_loss_changed_raw       0.0160
+test/feat_loss_unchanged         0.0070
+test/feat_loss_unchanged_raw     0.0086
+test/oracle_f1_model             0.2846
+test/oracle_f1_raw               0.2885
+test/oracle_threshold_model      0.0115
+test/oracle_threshold_raw        0.0168
+test/precision_model             0.2076
+test/precision_raw               0.2204
+test/pred_pos_frac_model         0.1391
+test/pred_pos_frac_raw           0.1175
+test/recall_model                0.4503
+test/recall_raw                  0.4039
+test/true_pos_frac_model         0.0641
+test/true_pos_frac_raw           0.0641
+val/ap_model                     0.1296
+val/ap_raw                       0.1251
+val/auroc_model                  0.7284
+val/auroc_raw                    0.7384
+val/f1_model                     0.2003
+val/f1_raw                       0.2075
+val/threshold_model              0.0113
+val/threshold_raw                0.0180
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-hiucd-sam_vitb-seed0-51b5b33d

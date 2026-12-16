@@ -1,0 +1,62 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/hiucd-dinov3_vitb16-seed0-7f98db6c.pt --split test --thr-split val
+
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261210_235816-zihfosh3
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-hiucd-dinov3_vitb16-seed0-7f98db6c
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/zihfosh3
+wandb: updating run metadata
+wandb: uploading wandb-summary.json; uploading media/images/hist/val_0_97c939def85b1d982693.png; uploading media/images/hist/test_0_2b501cded8e008d9c419.png; uploading media/images/examples/model_0_4201be9a5c04230b3cd6.png; uploading media/images/mask/examples/overlay_model_0_0a3c23a9c7b96934abec.mask.png (+ 22 more)
+wandb: uploading media/images/examples/model_0_4201be9a5c04230b3cd6.png; uploading media/images/examples/raw_0_0c15290e04581c710b49.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.45491
+wandb:                  test/ap_raw 0.52493
+wandb:             test/auroc_model 0.89837
+wandb:               test/auroc_raw 0.91097
+wandb:                test/f1_model 0.46588
+wandb:                  test/f1_raw 0.53325
+wandb:       test/feat_loss_changed 0.08389
+wandb:   test/feat_loss_changed_raw 0.12988
+wandb:     test/feat_loss_unchanged 0.04312
+wandb: test/feat_loss_unchanged_raw 0.05445
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-hiucd-dinov3_vitb16-seed0-7f98db6c at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/zihfosh3
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 25 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261210_235816-zihfosh3/logs
+test/ap_model                    0.4549
+test/ap_raw                      0.5249
+test/auroc_model                 0.8984
+test/auroc_raw                   0.9110
+test/f1_model                    0.4659
+test/f1_raw                      0.5333
+test/feat_loss_changed           0.0839
+test/feat_loss_changed_raw       0.1299
+test/feat_loss_unchanged         0.0431
+test/feat_loss_unchanged_raw     0.0544
+test/oracle_f1_model             0.4766
+test/oracle_f1_raw               0.5341
+test/oracle_threshold_model      0.0769
+test/oracle_threshold_raw        0.1242
+test/precision_model             0.3647
+test/precision_raw               0.4798
+test/pred_pos_frac_model         0.1134
+test/pred_pos_frac_raw           0.0802
+test/recall_model                0.6449
+test/recall_raw                  0.6001
+test/true_pos_frac_model         0.0641
+test/true_pos_frac_raw           0.0641
+val/ap_model                     0.2902
+val/ap_raw                       0.3364
+val/auroc_model                  0.8602
+val/auroc_raw                    0.8862
+val/f1_model                     0.3516
+val/f1_raw                       0.4115
+val/threshold_model              0.0700
+val/threshold_raw                0.1209
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-hiucd-dinov3_vitb16-seed0-7f98db6c

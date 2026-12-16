@@ -1,0 +1,64 @@
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261216_123531-p0052ix3
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-levir-dinov3_vitl16_sat-seed0-90297631-best
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/p0052ix3
+wandb: updating run metadata
+wandb: uploading media/images/hist/val_0_e9d278b4433d43298eee.png; uploading media/images/examples/overlay_model_0_3b93f26267630963185e.png; uploading media/images/mask/examples/overlay_model_0_8d2b6de20cfde662788e.mask.png; uploading media/images/mask/examples/overlay_model_0_1f750b030bfc1586c2b3.mask.png; uploading media/images/mask/examples/overlay_model_0_6f835b29a44025075645.mask.png (+ 17 more)
+wandb: uploading media/images/hist/val_0_e9d278b4433d43298eee.png; uploading media/images/curves/test_0_33bcf14ed9468b026b78.png; uploading media/images/examples/model_0_89c989f6b630ac3fe6eb.png; uploading media/images/examples/raw_0_baf37f5192d7bc3d3e8c.png; uploading media/images/hist/test_0_ddfe231041a5459f3622.png
+wandb: uploading media/images/examples/model_0_89c989f6b630ac3fe6eb.png; uploading media/images/examples/raw_0_baf37f5192d7bc3d3e8c.png
+wandb: uploading history steps 0-0, summary, console lines 30-30
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.32406
+wandb:                  test/ap_raw 0.32777
+wandb:             test/auroc_model 0.92013
+wandb:               test/auroc_raw 0.92894
+wandb:                test/f1_model 0.41062
+wandb:                  test/f1_raw 0.43494
+wandb:       test/feat_loss_changed 0.03737
+wandb:   test/feat_loss_changed_raw 0.05648
+wandb:     test/feat_loss_unchanged 0.01694
+wandb: test/feat_loss_unchanged_raw 0.02938
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-levir-dinov3_vitl16_sat-seed0-90297631-best at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/p0052ix3
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 20 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261216_123531-p0052ix3/logs
+test/ap_model                    0.3241
+test/ap_raw                      0.3278
+test/auroc_model                 0.9201
+test/auroc_raw                   0.9289
+test/f1_model                    0.4106
+test/f1_raw                      0.4349
+test/feat_loss_changed           0.0374
+test/feat_loss_changed_raw       0.0565
+test/feat_loss_unchanged         0.0169
+test/feat_loss_unchanged_raw     0.0294
+test/oracle_f1_model             0.4111
+test/oracle_f1_raw               0.4352
+test/oracle_threshold_model      0.0309
+test/oracle_threshold_raw        0.0495
+test/precision_model             0.3044
+test/precision_raw               0.3252
+test/pred_pos_frac_model         0.1055
+test/pred_pos_frac_raw           0.1029
+test/recall_model                0.6305
+test/recall_raw                  0.6566
+test/true_pos_frac_model         0.0509
+test/true_pos_frac_raw           0.0509
+val/ap_model                     0.3337
+val/ap_raw                       0.3396
+val/auroc_model                  0.9332
+val/auroc_raw                    0.9349
+val/f1_model                     0.4125
+val/f1_raw                       0.4154
+val/threshold_model              0.0315
+val/threshold_raw                0.0499
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-levir-dinov3_vitl16_sat-seed0-90297631-best

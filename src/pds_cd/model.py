@@ -86,6 +86,28 @@ class FeatureTransformer(nn.Module):
         x_hat = x_tokens + self.out_head(self.out_norm(decoded))           # copy T1 + learned correction
         return x_hat.permute(0, 2, 1).reshape(B, C, H, W)
 
+class PatchMLP(nn.Module):
+    """Baseline without any context between patches: each T1 patch predicts its own T2 patch.
+    x_hat = x + fc2(GELU(fc1(LayerNorm(x)))), fc2 initialised to zero -> x_hat = x at the start (same as the
+    transformer). If it matches the transformer, the attention context is not what helps (or hurts)."""
+
+    def __init__(self, embed_dim=384, mlp_ratio=4, dropout=0.0):
+        super().__init__()
+        self.norm = nn.LayerNorm(embed_dim)
+        self.fc1 = nn.Linear(embed_dim, embed_dim * mlp_ratio)
+        self.act = nn.GELU()
+        self.drop = nn.Dropout(dropout)
+        self.fc2 = nn.Linear(embed_dim * mlp_ratio, embed_dim)
+        nn.init.zeros_(self.fc2.weight)
+        nn.init.zeros_(self.fc2.bias)
+
+    def forward(self, x_grid):
+        B, C, H, W = x_grid.shape
+        t = x_grid.flatten(2).permute(0, 2, 1)                          # (B, H*W, C)
+        t = t + self.fc2(self.drop(self.act(self.fc1(self.norm(t)))))    # copy T1 + per-patch correction
+        return t.permute(0, 2, 1).reshape(B, C, H, W)
+
+
 class ResNet50Encoder(nn.Module):
     """Example of a second frozen encoder: torchvision ResNet-50 (ImageNet, supervised), cut after layer3.
     layer3 has stride 16, so a 256 crop gives a 16x16 grid of 1024-channel features: same grid as DINOv2 with
@@ -376,7 +398,12 @@ def build_encoder(cfg, device=None):
 
 
 def build_transformer(cfg, embed_dim, n_tokens, device):
-    """FeatureTransformer from the config (without building the encoder)."""
+    """Predictor from the config (without building the encoder): arch "transformer" (default) or "mlp"."""
+    arch = cfg.get("arch", "transformer")   # .get: old checkpoints have no such key
+    if arch == "mlp":
+        return PatchMLP(embed_dim=embed_dim, dropout=cfg["dropout"]).to(device)
+    if arch != "transformer":
+        raise ValueError(f"Unknown arch {arch!r} (transformer | mlp)")
     return FeatureTransformer(embed_dim=embed_dim, n_heads=cfg["n_heads"],
                               n_encoder_layers=cfg["n_encoder_layers"],
                               n_decoder_layers=cfg["n_decoder_layers"],

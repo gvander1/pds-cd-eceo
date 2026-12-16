@@ -1,0 +1,65 @@
+/home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /home/gaetane/pdseceo/pds-cd-eceo/checkpoints/levir-smarties_vitb-seed0-d813c576-best.pt --split test --thr-split val
+
+/home/gaetane/pdseceo/pds-cd-eceo/src/pds_cd/model.py:62: UserWarning: enable_nested_tensor is True, but self.use_nested_tensor is False because encoder_layer.norm_first was True
+  self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
+wandb: [wandb.login()] Loaded credentials for https://api.forge.coreweave.com from /home/gaetane/.netrc.
+wandb: Currently logged in as: gaetane-vanderbruggen (gaetane-vanderbruggen-epfl) to https://api.forge.coreweave.com. Use `wandb login --relogin` to force relogin
+wandb: Tracking run with wandb version 0.31.0
+wandb: Run data is saved locally in /home/gaetane/pdseceo/pds-cd-eceo/wandb/run-20261215_233843-qqrfoeit
+wandb: Run `wandb offline` to turn off syncing.
+wandb: Syncing run eval-test-thrval-levir-smarties_vitb-seed0-d813c576-best
+wandb: ⭐️ View project at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: 🚀 View run at https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/qqrfoeit
+wandb: updating run metadata
+wandb: uploading media/images/examples/model_0_b4558437416857717477.png; uploading media/images/mask/examples/overlay_model_0_39962cd5bc9f4f044634.mask.png; uploading media/images/mask/examples/overlay_model_0_4c40fd0f22535f9d87ac.mask.png; uploading media/images/mask/examples/overlay_model_0_82cc33372c9c6d25e59f.mask.png; uploading media/images/examples/overlay_model_0_b04a95ad684bb83ca666.png (+ 20 more)
+wandb: uploading media/images/examples/model_0_b4558437416857717477.png; uploading media/images/mask/examples/overlay_model_0_39962cd5bc9f4f044634.mask.png; uploading media/images/mask/examples/overlay_model_0_4c40fd0f22535f9d87ac.mask.png; uploading media/images/mask/examples/overlay_model_0_82cc33372c9c6d25e59f.mask.png; uploading media/images/examples/overlay_model_0_b04a95ad684bb83ca666.png (+ 19 more)
+wandb: uploading media/images/examples/model_0_b4558437416857717477.png; uploading media/images/examples/raw_0_e7f97ebba6c1fb5f6aa8.png
+wandb: 
+wandb: Run summary:
+wandb:                test/ap_model 0.12721
+wandb:                  test/ap_raw 0.09637
+wandb:             test/auroc_model 0.79085
+wandb:               test/auroc_raw 0.72085
+wandb:                test/f1_model 0.2106
+wandb:                  test/f1_raw 0.1654
+wandb:       test/feat_loss_changed 0.05514
+wandb:   test/feat_loss_changed_raw 0.06611
+wandb:     test/feat_loss_unchanged 0.03733
+wandb: test/feat_loss_unchanged_raw 0.05021
+wandb:                          +20 ...
+wandb: 
+wandb: 🚀 View run eval-test-thrval-levir-smarties_vitb-seed0-d813c576-best at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2/runs/qqrfoeit
+wandb: ⭐️ View project at: https://forge.coreweave.com/wandb/gaetane-vanderbruggen-epfl/pds-cd-v2
+wandb: Synced 5 W&B file(s), 22 media file(s), 0 artifact file(s) and 0 other file(s)
+wandb: Find logs at: ./wandb/run-20261215_233843-qqrfoeit/logs
+test/ap_model                    0.1272
+test/ap_raw                      0.0964
+test/auroc_model                 0.7908
+test/auroc_raw                   0.7209
+test/f1_model                    0.2106
+test/f1_raw                      0.1654
+test/feat_loss_changed           0.0551
+test/feat_loss_changed_raw       0.0661
+test/feat_loss_unchanged         0.0373
+test/feat_loss_unchanged_raw     0.0502
+test/oracle_f1_model             0.2151
+test/oracle_f1_raw               0.1663
+test/oracle_threshold_model      0.0465
+test/oracle_threshold_raw        0.0573
+test/precision_model             0.1241
+test/precision_raw               0.0950
+test/pred_pos_frac_model         0.2853
+test/pred_pos_frac_raw           0.3418
+test/recall_model                0.6951
+test/recall_raw                  0.6375
+test/true_pos_frac_model         0.0509
+test/true_pos_frac_raw           0.0509
+val/ap_model                     0.0951
+val/ap_raw                       0.0740
+val/auroc_model                  0.7768
+val/auroc_raw                    0.7192
+val/f1_model                     0.1706
+val/f1_raw                       0.1405
+val/threshold_model              0.0420
+val/threshold_raw                0.0543
+PR / ROC curves saved to /home/gaetane/pdseceo/pds-cd-eceo/figures/eval-test-thrval-levir-smarties_vitb-seed0-d813c576-best
