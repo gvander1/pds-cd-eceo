@@ -113,7 +113,6 @@ STAGE5_TOP = 2
 
 STAGE7 = [
     ("base", {}),
-    ("trim20", {"trim_frac": 0.2}),
 ]
 STAGE7_SEEDS = (0,)
 
@@ -392,15 +391,6 @@ class Search:
         print(f"stage 5: lr from stage 4 = {name} {over}")
         self.explore_confirm_test(5, STAGE5, self.stage5_cfg, STAGE5_TOP, "depth")
 
-    def stage6_cfg(self, over):
-        _, norm = self.noise_and_norm(verbose=False)
-        return make_cfg({**over, "save_best": True}, norm)   # socle (OneCycle 3e-4, 100 ep); best epoch kept for info
-
-    def stage6_top(self):
-        done = [(ap(r), name, over) for name, over in STAGE6_TRIM if (r := self.find(self.stage6_cfg(over), 0))]
-        return [(name, over) for _, name, over in sorted(done, key=lambda t: -t[0])[:STAGE6_TOP]]
-
-
     @staticmethod
     def stage7_cfg(over):
         # base setup, no final LayerNorm (no effect on ViT-B), best-epoch checkpoint saved. Same dict as the stage-6
@@ -451,8 +441,6 @@ class Search:
             L.append(f"- Stage 5: lr used = {self.best_stage4()[0]} (best 3-seed mean of stage 4, val AP at the best epoch)")
             L += [f"- Stage 5: top {i + 1} depth = {n} (confirmed on seeds 1, 2 and tested)"
                   for i, (n, _) in enumerate(self.explore_top(STAGE5, self.stage5_cfg, STAGE5_TOP))]
-        if any(r["stage"] == 6 for r in self.records):
-            L += [f"- Stage 6: best trim = {n} (confirmed on seeds 1, 2 and tested)" for n, _ in self.stage6_top()]
         return L + [""]
 
     def write_summary(self):
@@ -604,7 +592,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", required=True, choices=["hiucd", "levir"])
     p.add_argument("--encoder", required=True)
-    p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "6", "7", "all"],
+    p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "7", "all"],
                    help="all = stages 0 to 6 one after the other (stage 7 is run separately, see encoder_sweep.py)")
     p.add_argument("--summary", action="store_true", help="only rewrite summary.md")
     p.add_argument("--n-heads", type=int, help="default: HEADS[encoder] (head dim 64)")
@@ -621,10 +609,10 @@ def main():
     elif args.stage is None:
         p.error("--stage or --summary required")
     else:
-        stages = range(7) if args.stage == "all" else [int(args.stage)]
+        stages = range(6) if args.stage == "all" else [int(args.stage)]
         for st in stages:
             print(f"\n===== {args.data} / {args.encoder} | n_heads {args.n_heads} | stage {st} | folder {s.dir} =====")
-            [s.stage0, s.stage1, s.stage2, s.stage3, s.stage4, s.stage5, s.stage6, s.stage7][st]()
+            {0: s.stage0, 1: s.stage1, 2: s.stage2, 3: s.stage3, 4: s.stage4, 5: s.stage5, 7: s.stage7}[st]()
             s.write_summary()
     print(f"summary: {s.dir / 'summary.md'}")
 

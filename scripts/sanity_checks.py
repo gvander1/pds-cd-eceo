@@ -9,12 +9,9 @@ Each check prints PASS / FAIL / INFO with the numbers behind it.
   3. grid orientation: the 16x16 feature grid is aligned with the label grid (no transpose / flip / shift)
   4. metric pipeline: an oracle predictor gets near-perfect AP through error_map + separability
   5. zero start     : a fresh transformer gives exactly x_hat = x
-  6. training mask  : unchanged_crops() keeps exactly the crops with no changed pixel
-  7. trained model  : (with --ckpt) how far x_hat moves from x, and in which direction
+  6. trained model  : (with --ckpt) how far x_hat moves from x, and in which direction
 """
 import argparse
-import sys
-from pathlib import Path
 
 import numpy as np
 import torch
@@ -27,9 +24,6 @@ from pds_cd.datasets import build_dataset
 from pds_cd.metrics import error_map, separability
 from pds_cd.model import FeatureTransformer, build_models
 from pds_cd.utils import fixed_rng, get_device
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from train import unchanged_crops  # noqa: E402  (the function the training really uses)
 
 
 def report(ok, name, msg):
