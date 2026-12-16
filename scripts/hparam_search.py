@@ -56,7 +56,6 @@ ROOT = Path(__file__).resolve().parents[1]
 # ---------------------------------------------------------------------------------------------------------------
 # Common to EVERY run (passed explicitly, so a later change of base.yaml cannot change the search silently)
 FIXED = {
-    "train_unchanged_only": False,   # whole train set: changed + unchanged crops
     "batch_size": 16,
     "div_factor": 25,                # OneCycle: starts at lr / 25, warm-up, cosine annealing
     "beta2": 0.999,
@@ -110,24 +109,14 @@ STAGE5 = [
 STAGE5_TOP = 2
 # Stage 6: trimmed loss (stage-0 socle: OneCycle lr 3e-4, 100 epochs, whole train set) at several trim fractions
 # on seed 0, the STAGE6_TOP best (val AP, last-5 mean) on seeds 1, 2; plus references. Final checkpoints tested.
-STAGE6_TRIM = [
-    ("trim10", {"trim_frac": 0.1}),
-    ("trim20", {"trim_frac": 0.2}),
-    ("trim30", {"trim_frac": 0.3}),
-]
-STAGE6_TOP = 1
-# Stage 7 (any encoder / dataset, no earlier stage needed): base setup and trimmed loss 20 %, both with the
-# best-val-AP checkpoint saved; final AND best-epoch checkpoints evaluated on test. Run for every encoder x dataset
-# by scripts/encoder_sweep.py.
+
+
 STAGE7 = [
     ("base", {}),
     ("trim20", {"trim_frac": 0.2}),
 ]
 STAGE7_SEEDS = (0,)
-STAGE6_REFS = [                  # (name, overrides, seeds)
-    ("ref-unchanged-only", {"train_unchanged_only": True}, (0, 1, 2)),   # ceiling of trimming: oracle removal of changed crops
-    ("mlp-per-patch", {"arch": "mlp"}, (0,)),                           # no context between patches, plain MSE
-]
+
 OPTIM_FACTORS = ("lr", "pct_start", "epochs", "layers")   # stage 2: kept at their best value if above noise
 SEEDS = (0, 1, 2)
 TOP_K = 3
@@ -411,24 +400,6 @@ class Search:
         done = [(ap(r), name, over) for name, over in STAGE6_TRIM if (r := self.find(self.stage6_cfg(over), 0))]
         return [(name, over) for _, name, over in sorted(done, key=lambda t: -t[0])[:STAGE6_TOP]]
 
-    def stage6(self):
-        self.noise_and_norm()
-        for name, over in STAGE6_TRIM:                                       # 1. trim fractions, seed 0
-            self.train(self.stage6_cfg(over), 0, 6, name)
-        top = self.stage6_top()
-        if not self.args.dry_run:
-            print("stage 6 top trim: " + ", ".join(f"{n} (val AP {ap(self.find(self.stage6_cfg(o), 0)):.3f})" for n, o in top))
-        for (name, over), seed in itertools.product(top, SEEDS[1:]):         # 2. best trim, seeds 1 and 2
-            self.train(self.stage6_cfg(over), seed, 6, name)
-        for name, over, seeds in STAGE6_REFS:                                # 3. references
-            for seed in seeds:
-                self.train(self.stage6_cfg(over), seed, 6, name)
-        tested = [(o, SEEDS) for _, o in top] + [(o, seeds) for _, o, seeds in STAGE6_REFS]
-        for over, seeds in tested:                                           # 4. test, final checkpoints
-            for seed in seeds:
-                if (rec := self.find(self.stage6_cfg(over), seed)):
-                    self.evaluate_test(rec)
-        self.write_summary()
 
     @staticmethod
     def stage7_cfg(over):

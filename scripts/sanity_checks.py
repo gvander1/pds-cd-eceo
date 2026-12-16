@@ -113,12 +113,7 @@ def main():
     xs = x[:4]
     report(torch.equal(fresh(xs), xs), "zero start", f"max |x_hat - x| = {(fresh(xs) - xs).abs().max():.2e}")
 
-    # 6. training mask: unchanged_crops (used in train.py) vs the definition "no changed pixel"
-    keep = unchanged_crops(lab)
-    ref = lab.flatten(1).sum(1) == 0
-    report(torch.equal(keep, ref), "training mask", f"{int(keep.sum())}/{n} crops kept, definition agrees: {torch.equal(keep, ref)}")
-
-    # 7. trained model
+    # 6. trained model
     if args.ckpt:
         corr = xh - x
         target = y - x
