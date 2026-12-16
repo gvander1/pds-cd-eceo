@@ -31,3 +31,9 @@ epoch  18 | train 0.0068 | val unchanged 0.0062 (raw 0.0084) | changed 0.0112 (r
 epoch  19 | train 0.0068 | val unchanged 0.0062 (raw 0.0084) | changed 0.0117 (raw 0.0183) | contrast 1.88 (raw 2.17) | AUROC model 0.878 raw 0.890
 epoch  20 | train 0.0068 | val unchanged 0.0062 (raw 0.0084) | changed 0.0115 (raw 0.0183) | contrast 1.87 (raw 2.17) | AUROC model 0.869 raw 0.890
 epoch  21 | train 0.0067 | val unchanged 0.0062 (raw 0.0084) | changed 0.0110 (raw 0.0183) | contrast 1.79 (raw 2.17) | AUROC model 0.859 raw 0.890
+epoch  22 | train 0.0067 | val unchanged 0.0061 (raw 0.0084) | changed 0.0117 (raw 0.0183) | contrast 1.90 (raw 2.17) | AUROC model 0.873 raw 0.890
+epoch  23 | train 0.0067 | val unchanged 0.0061 (raw 0.0084) | changed 0.0116 (raw 0.0183) | contrast 1.91 (raw 2.17) | AUROC model 0.872 raw 0.890
+epoch  24 | train 0.0066 | val unchanged 0.0062 (raw 0.0084) | changed 0.0113 (raw 0.0183) | contrast 1.84 (raw 2.17) | AUROC model 0.864 raw 0.890
+epoch  25 | train 0.0067 | val unchanged 0.0061 (raw 0.0084) | changed 0.0116 (raw 0.0183) | contrast 1.91 (raw 2.17) | AUROC model 0.870 raw 0.890
+epoch  26 | train 0.0066 | val unchanged 0.0062 (raw 0.0084) | changed 0.0111 (raw 0.0183) | contrast 1.78 (raw 2.17) | AUROC model 0.856 raw 0.890
+epoch  27 | train 0.0066 | val unchanged 0.0061 (raw 0.0084) | changed 0.0127 (raw 0.0183) | contrast 2.10 (raw 2.17) | AUROC model 0.880 raw 0.890
