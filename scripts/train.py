@@ -15,14 +15,11 @@ from torch.utils.data import DataLoader
 
 from pds_cd.config import ROOT, load_config
 from pds_cd.datasets import build_dataset
-from pds_cd.model import build_models
 from pds_cd.model import build_models, split_tiles
 from pds_cd.utils import fixed_rng, get_device, seed_everything
 from pds_cd.metrics import METHODS, collect_errors, collect_errors_cached, encode_split, separability_torch
 
-def unchanged_crops(change):
-    """change: (B, H, W) pixel change map (1 = change) -> (B,) bool, True for crops with no changed pixel."""
-    return change.flatten(1).amax(dim=1) == 0
+
 def main():
     cfg = load_config() #builds the config dict
     run_id = secrets.token_hex(4)  # short unique id, also used in the checkpoint file name
@@ -66,39 +63,22 @@ def main():
     val_feats = None  # cache_val: val encoder features, filled at the first evaluation
     history = []  # per-epoch val metrics, written to <checkpoint>.json at the end (read by hparam_search.py)
     best_ap, best_state = -1.0, None  # save_best: transformer weights at the best val AP epoch
+    criterion = torch.nn.MSELoss()   # mean squared error between x_hat and y over all crops, patches and channels
     for ep in range(cfg["epochs"]):
-        tr.train() #turns on trainnf mode : dropout active
-        enc.eval() #keeps the encoder in inference mode because the evaluation at the end of each epoch also calls .eval(), and the next epoch must switch the transformer back to .train()
-        tot, n_used, kept = 0.0, 0, 0.0 #accumulates the loss (and the kept-patch fraction) to average them over the epoch
+        tr.train()   # training mode: dropout active
+        enc.eval()   # encoder stays frozen in inference mode
+        tot, n_used = 0.0, 0   # accumulates the loss to average it over the epoch
         for batch in train_loader:
-            im1, im2 = batch[0].to(device), batch[1].to(device) #takes t1 and t2 and moves them to the GPU
-            change = split_tiles(batch[2].to(device), getattr(enc, "tiles", 1))  # pixel change map, only masks the loss; cut like the features
-            with torch.no_grad(): #encodes both dates --> each image put into the feature embedding space, no gradient computed for the encoder
+            im1, im2 = batch[0].to(device), batch[1].to(device)
+            with torch.no_grad():
                 x, y = enc(im1), enc(im2)
-            if cfg["train_unchanged_only"]:
-                keep = unchanged_crops(change)        # only crops with no changed pixel are used for training
-            else:
-                keep = torch.ones(x.shape[0], dtype=torch.bool, device=x.device)   # every crop is used
-            kept += float(keep.float().mean())
-            if not keep.any(): #no unchanged crop in this batch: nothing to learn from, skip it
-                sched.step()
-                continue
-            pe = ((tr(x[keep]) - y[keep]) ** 2).mean(dim=1).flatten()   # per-patch feature error (mean over channels)
-            if cfg["trim_frac"] > 0:
-                # trimmed loss: the trim_frac patches with the highest error (mostly real changes) get no gradient.
-                # At step 0 x_hat = x, so the first ranking is by the raw error ||y - x||.
-                n_keep = max(1, int(round((1 - cfg["trim_frac"]) * pe.numel())))
-                thr = pe.detach().kthvalue(n_keep).values
-                loss = pe[pe.detach() <= thr].mean()
-            else:
-                loss = pe.mean()                      # = F.mse_loss(x_hat, y)
-            opt.zero_grad() #clears the gradients of the previous batch
-            loss.backward() #compute the gradients of the loss w.r.t. the transformer parameters
-            opt.step() #updates the weights 
-            sched.step() #move the learning rate one step alorg the OneCycle schedule
-            tot += loss.item() #.item() turns the 1-element tensor into a plain Python float
+            loss = criterion(tr(x), y)   # whole train set: every crop, changed or not (the change labels are never used)
+            opt.zero_grad()
+            loss.backward()
+            opt.step()
+            sched.step()
+            tot += loss.item()
             n_used += 1
-
         with fixed_rng(cfg["eval_seed"]):  # same val crops every epoch, training RNG untouched
             if cfg["cache_val"]:     # encoder frozen + same crops: val features computed once, only the transformer runs
                 if val_feats is None:
@@ -108,7 +88,6 @@ def main():
                 val = collect_errors(val_loader, enc, tr, device, on_device=True)   # all val pixels, metrics on GPU
         #collect_errors runs the whole val set and retiurns val["model"]: per-pixel error ‖x̂ − y‖² (with transformer), val["raw"]: per-pixel error ‖x − y‖² (without transformer), val["labels"]: ground truth labels, val["feat_loss"]: mean of val["model"] over all pixels
         log = {"epoch": ep, "train/loss": tot / max(n_used, 1),
-               "train/kept_crop_frac": kept / len(train_loader),
                "lr": sched.get_last_lr()[0],
                "val/feat_loss_unchanged": val["feat_loss_unchanged"],           # x_hat vs y, unchanged patches only
                "val/feat_loss_unchanged_raw": val["feat_loss_unchanged_raw"],   # x vs y (copy T1), same patches
