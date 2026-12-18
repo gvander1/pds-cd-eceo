@@ -19,7 +19,7 @@ batch_size: 16
 lr: 3.0e-4                 # max lr of OneCycle
 weight_decay: 1.0e-2       # on the weight matrices only (not biases, LayerNorm, pos/query embeddings)
 pct_start: 0.1
-div_factor: 25             # OneCycle: starting lr = lr / div_factor
+div_factor: 25             # OneCycle: starting lr = lr / div_factor --> changes the lr at every step (warmup, peaka dn descent) 
 beta2: 0.999               # AdamW: lower (0.98) = adapts faster
 schedule: onecycle         # onecycle | constant (linear warm-up over warmup_epochs, then constant lr; pct_start / div_factor unused)
 warmup_epochs: 1           # constant schedule only
@@ -28,9 +28,15 @@ arch: transformer          # transformer | mlp (per-patch MLP baseline, no conte
 augment: false             # flips + 90° rotations on train only (same for both datasets)
 num_workers: 4
 preload: true              # Hi-UCD: decode all images once and keep them in RAM (faster, needs RAM)
-cache_val: true            # encode the val set once per run (frozen encoder, fixed crops): same metrics, much faster
+cache_val: true            # encode the val set once per run (frozen encoder, fixed crops)
 seed: 0                    # model init, shuffling, train crops / augmentation
 tiles: 1                   # >1: encoder sees the full image, features cut into tiles x tiles (use with crop 1024)
+
+domain_shift: none         # Hi-UCD only: none | fixed = same colour change of T2 (T1 untouched) on train, val and test
+shift_brightness: 0.1      # factor 1 + x: 0.1 -> 10 % brighter (negative = darker)
+shift_contrast: 0.2        # factor 1 + x: 0.2 -> 20 % more contrast
+shift_saturation: 0.0      # factor 1 + x: 0.1 -> colours 10 % more saturated (contrast already adds some)
+shift_hue: 0.02            # hue rotation, fraction of the colour wheel (0.02 = 7°), in [-0.5, 0.5]
 
 # --- per-encoder defaults (applied after <data>.yaml, before command-line overrides) ---
 encoder_defaults:

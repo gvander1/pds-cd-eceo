@@ -55,8 +55,22 @@ def paired_augment(*tensors):
     if k:
         tensors = [torch.rot90(t, k, dims=(-2, -1)) for t in tensors]
     return tuple(tensors)
- 
- 
+
+def make_domain_shift(mode, brightness, contrast, saturation, hue):
+    """Colour change applied to T2 only (simulates another sensor / season between the two dates).
+    mode 'fixed': the same brightness, contrast, saturation and hue change on every T2 (systematic gap between
+    the dates, learnable from T1; the raw copy cannot absorb it). Returns a function on a float (3, H, W) image
+    in [0, 1], or None for mode 'none'."""
+    if mode == "none":
+        return None
+    if mode == "fixed":
+        def shift(img):
+            img = v2.functional.adjust_brightness(img, 1 + brightness)   # factor 1.1 = 10 % brighter
+            img = v2.functional.adjust_contrast(img, 1 + contrast)       # 1.2 = 20 % more contrast
+            img = v2.functional.adjust_saturation(img, 1 + saturation)   # 1.1 = colours 10 % more saturated
+            return v2.functional.adjust_hue(img, hue)                    # hue offset, in [-0.5, 0.5]
+        return shift
+    raise ValueError(f"Unknown domain_shift {mode!r} (none | fixed)") 
 # ---------------------------------------------------------------- Hi-UCD mini
  
 HIUCD_FOLDERS = {
@@ -71,7 +85,7 @@ class HiUCD_Dataset(Dataset):
     # cropsize modifié à 224 pour que ce soit un multiple de 14 pour l'encoder DINOv2
     def __init__(self, cropsize=224, type="train", root=HiUCD_ROOT, augment=None,
                                   small=False, size=10, everything=False, get_name=False, preload=False,
-                                  eval_tiles=False):
+                                  eval_tiles=False, domain_shift=None):
         if type not in SPLITS:
             raise ValueError(f"type must be one of {SPLITS}, got {type!r}")
  
@@ -89,6 +103,7 @@ class HiUCD_Dataset(Dataset):
         self.everything = everything
         self.get_name = get_name
         self.augment = (type == "train") if augment is None else augment
+        self.domain_shift = domain_shift   # None, or a function applied to T2 (see make_domain_shift)
         # eval_tiles=True: val / test = fixed grid of non-overlapping tiles covering the whole image (every pixel
         # scored, like LEVIR test). Train always keeps one random crop per image.
         with Image.open(self.im1[0]) as im:      # all images assumed the same size
@@ -108,14 +123,7 @@ class HiUCD_Dataset(Dataset):
         masks = Image.open(self.lab[idx])
         masks.load()
         return image1, image2, masks
- 
-    def fixed_domain_shift(self, img):
-        """Kept for domain-shift experiments (not used by default)."""
-        img = TF.adjust_brightness(img, 1.2)  # brighter
-        img = TF.adjust_contrast(img, 1.2)    # higher contrast
-        img = TF.adjust_saturation(img, 2)    # more saturated
-        img = TF.adjust_hue(img, -0.05)       # slight hue shift
-        return img
+
  
     def transform(self, im1, im2, lab, tile=None):
         if tile is None:   # random crop (train, and val / test unless eval_tiles); seed the torch RNG for reproducible val
@@ -126,6 +134,8 @@ class HiUCD_Dataset(Dataset):
         im1 = TF.to_tensor(TF.crop(im1, i, j, h, w))
         im2 = TF.to_tensor(TF.crop(im2, i, j, h, w))
         lab = TF.to_tensor(TF.crop(lab, i, j, h, w))  # mask NOT converted: keeps class ids
+        if self.domain_shift is not None:
+            im2 = self.domain_shift(im2)              # T2 only, on every split
         return im1, im2, lab
  
     def __len__(self):
@@ -262,7 +272,10 @@ def build_dataset(cfg, split, augment=None):
     if cfg["dataset"] == "hiucd":
         return HiUCD_Dataset(cropsize=cfg["crop"], type=split, root=cfg["root"],
                              augment=augment, everything=True, preload=cfg.get("preload", False),
-                             eval_tiles=cfg.get("eval_tiles", False))
+                             eval_tiles=cfg.get("eval_tiles", False),
+                             domain_shift=make_domain_shift(cfg.get("domain_shift", "none"), cfg.get("shift_brightness", 0.1),
+                                                            cfg.get("shift_contrast", 0.2), cfg.get("shift_saturation", 0.0),
+                                                            cfg.get("shift_hue", 0.02)))
     if cfg["dataset"] == "levir":
         return LEVIRCD_Dataset(cropsize=cfg["crop"], type=split, root=cfg["root"], augment=augment,
                                val_tiles=cfg.get("val_tiles", False), preload=cfg.get("preload", False))   
