@@ -15,31 +15,33 @@ import os
  
 import torch
 from torch.utils.data import Dataset
-from PIL import Image
-from torchvision.transforms import v2
-import torchvision.transforms.functional as TF
+from PIL import Image #opens NG files 
+from torchvision.transforms import v2 # colour adjustment (domain shift) 
+import torchvision.transforms.functional as TF #crop, to_tensor, pil_to_tensor, etc.
  
 # Override with: export BCD_DATA_FOLDER=/path   /   export LEVIR_ROOT=/path
-HiUCD_ROOT = os.getenv("BCD_DATA_FOLDER", "/data/gaetane")
-LEVIR_ROOT = os.getenv("LEVIR_ROOT", "/data/gaetane/LEVIR-CD")
+HiUCD_ROOT = os.getenv("BCD_DATA_FOLDER", "/data/gaetane") # default Hi-UCD root (env variable, else this path); scripts pass cfg["root"]
+LEVIR_ROOT = os.getenv("LEVIR_ROOT", "/data/gaetane/LEVIR-CD") 
  
-SPLITS = ("train", "val", "test")
+# Allowed split names. Used by: HiUCD_Dataset.__init__ and LEVIRCD_Dataset.__init__ (reject a wrong `type`),
+# scripts/sanity_checks.py main (loops over the three splits).
+SPLITS = ("train", "val", "test") #only allowed value of type
  
  
 # ---------------------------------------------------------------- shared helpers
  
 def list_png(folder):
-    if not os.path.isdir(folder):
+    if not os.path.isdir(folder): #if folder missing -> Clear error now
         raise FileNotFoundError(f"Folder not found: {folder}")
-    return sorted(f for f in os.listdir(folder) if f.lower().endswith(".png"))
+    return sorted(f for f in os.listdir(folder) if f.lower().endswith(".png")) #PNG names sorted alphabetically 
  
  
 def check_pairs(names1, names2, names_cd, where):
     """T1 / T2 / label folders must hold exactly the same file names, otherwise the
     i-th files of the three sorted lists are not the same tile and pairs get mixed up."""
-    if not (names1 == names2 == names_cd):
-        diff = (set(names1) ^ set(names2)) | (set(names1) ^ set(names_cd))
-        raise ValueError(f"T1 / T2 / label file names do not match in {where}, e.g. {sorted(diff)[:5]}")
+    if not (names1 == names2 == names_cd): #the three lists of names must be idetical 
+        diff = (set(names1) ^ set(names2)) | (set(names1) ^ set(names_cd)) #names present in one folder but not in the others 
+        raise ValueError(f"T1 / T2 / label file names do not match in {where}, e.g. {sorted(diff)[:5]}") 
     if not names1:
         raise ValueError(f"No .png file found in {where}")
  
@@ -88,38 +90,37 @@ class HiUCD_Dataset(Dataset):
         if type not in SPLITS:
             raise ValueError(f"type must be one of {SPLITS}, got {type!r}")
  
-        f1, f2, fcd = (os.path.join(root, f) for f in HIUCD_FOLDERS[type])
-        names1, names2, names_cd = list_png(f1), list_png(f2), list_png(fcd)
-        check_pairs(names1, names2, names_cd, os.path.dirname(f1))
+        f1, f2, fcd = (os.path.join(root, f) for f in HIUCD_FOLDERS[type]) #full path of the T1, T2, label folders 
+        names1, names2, names_cd = list_png(f1), list_png(f2), list_png(fcd) # sorted PNG names in each folder 
+        check_pairs(names1, names2, names_cd, os.path.dirname(f1)) #same name every where else error 
         names = names1[:max_images] if max_images else names1   # max_images: quick runs (smoke test)
  
-        self.im1 = [os.path.join(f1, n) for n in names]
-        self.im2 = [os.path.join(f2, n) for n in names]
-        self.lab = [os.path.join(fcd, n) for n in names]
+        self.im1 = [os.path.join(f1, n) for n in names] #full path of the T1 images 
+        self.im2 = [os.path.join(f2, n) for n in names] #T2 images with the same name as T1 
+        self.lab = [os.path.join(fcd, n) for n in names] #label with the same name as T1 and T2 
  
-        self.type = type
-        self.cropsize = cropsize
-        self.everything = everything
+        self.type = type # remember the split type
+        self.cropsize = cropsize 
+        self.everything = everything # what __getitem__ returns (see module docstring
         self.augment = (type == "train") if augment is None else augment
         self.domain_shift = domain_shift   # None, or a function applied to T2 (see make_domain_shift)
         # eval_tiles=True: val / test = fixed grid of non-overlapping tiles covering the whole image (every pixel
         # scored, like LEVIR test). Train always keeps one random crop per image.
         with Image.open(self.im1[0]) as im:      # all images assumed the same size
-            self.img_w, self.img_h = im.size
-        if cropsize > min(self.img_w, self.img_h):
+            self.img_w, self.img_h = im.size # image width and height (1024 x 1024)
+        if cropsize > min(self.img_w, self.img_h): # a crop cannot be bigger than the image (default 224) 
             raise ValueError(f"cropsize={cropsize} larger than image size {self.img_w}x{self.img_h}")
         self.tiles_y, self.tiles_x = self.img_h // cropsize, self.img_w // cropsize  # pixels past the last tile dropped
-        self.random_crop = type == "train" or not eval_tiles
-        self.tiles_per_image = 1 if self.random_crop else self.tiles_y * self.tiles_x
-        # preload=True: decode every PNG once and keep it in RAM (decoding the full images at every
-        # sample is slow and leaves the GPU idle). Same crops and results, only faster.
+        self.random_crop = (type == "train") or (not eval_tiles)# True: one random crop per image; False: tile grid
+        self.tiles_per_image = 1 if self.random_crop else self.tiles_y * self.tiles_x # samples per image (1, or 4 x 4 = 16)
+        # preload=True: decode every PNG once and keep it in RAM 
         self.cache = [self._open(i) for i in range(len(self.im1))] if preload else None
 
     def _open(self, idx):
         image1 = Image.open(self.im1[idx]).convert("RGB")  # no-op if already RGB
         image2 = Image.open(self.im2[idx]).convert("RGB")
         masks = Image.open(self.lab[idx])
-        masks.load()
+        masks.load() # decode now (PIL is lazy), so the file can be closed
         return image1, image2, masks
 
  
@@ -137,12 +138,13 @@ class HiUCD_Dataset(Dataset):
         return im1, im2, lab
  
     def __len__(self):
-        return len(self.im1) * self.tiles_per_image
+        return len(self.im1) * self.tiles_per_image # number of samples = images x crops per image
  
     def __getitem__(self, idx):
-        idx, tile = (idx, None) if self.random_crop else divmod(idx, self.tiles_per_image)
-        image1, image2, masks = self.cache[idx] if self.cache is not None else self._open(idx)
-        image1, image2, masks = self.transform(image1, image2, masks, tile)
+        idx, tile = (idx, None) if self.random_crop else divmod(idx, self.tiles_per_image) # one random crop per image (train) 
+        #sample number = image number, no fixed tile tile grid (val / test with eval_tiles) split the sample number into (image, tile)
+        image1, image2, masks = self.cache[idx] if self.cache is not None else self._open(idx) # from RAM if preloaded, else from disk
+        image1, image2, masks = self.transform(image1, image2, masks, tile) # crop (+ domain shift on T2)
  
         # *255 recovers the uint8 ids exactly (checked: float32 round-trip is exact for 0..255)
         landcover1 = (masks[0] * 255).long()
@@ -198,7 +200,7 @@ class LEVIRCD_Dataset(Dataset):
  
         self.type = type
         self.cropsize = cropsize
-        self.augment = (type == "train") if augment is None else augment
+        self.augment = (type == "train") if augment is None else augment # default: augment only on train
  
         with Image.open(os.path.join(self.folder_i1, self.names[0])) as im:  # all images assumed same size
             self.img_w, self.img_h = im.size
