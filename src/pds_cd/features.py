@@ -10,7 +10,6 @@ DINOv2 ViT-S/14 with resize_to=224). Arrays, N = n_samples * h * w rows, in the 
     frac        (N,)   float16   fraction of changed pixels in the patch
     sample, row, col (N,) int32  where the patch comes from (crop index, grid position)
     lc1, lc2    (N,)   uint8     Hi-UCD only: majority land-cover class of the patch at T1 / T2
-    im1, im2    (n_samples, H, W, 3) uint8   crops (only if save_images=True, default for val)
     change      (n_samples, H, W)    uint8   pixel change map (every split)
     lc1_px, lc2_px (n_samples, H, W) uint8   Hi-UCD only, every split: pixel land-cover maps at T1 / T2
                                              (used by the pixel-level analysis, scripts/tsne_features.py)
@@ -52,14 +51,13 @@ def _patch_majority(classes, grid_hw):
 
 
 @torch.no_grad()
-def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
+def extract_split(cfg, split, device, label_thr=0.5):
     """Encode every crop of one split and return the patch-level arrays (see module docstring)."""
-    save_images = (split != "train") if save_images is None else save_images
     ds = build_dataset(cfg, split, augment=False)
     loader = DataLoader(ds, batch_size=16, shuffle=False, num_workers=4)  # fixed: crops depend on these
     enc = build_encoder(cfg, device)
 
-    out = {k: [] for k in ("x", "y", "label", "frac", "lc1", "lc2", "im1", "im2", "change", "lc1_px", "lc2_px")}
+    out = {k: [] for k in ("x", "y", "label", "frac", "lc1", "lc2", "change", "lc1_px", "lc2_px")}
     n_samples, grid_hw = 0, None
     with fixed_rng(cfg["eval_seed"]):  # same random Hi-UCD crops as evaluate.py
         for batch in loader:
@@ -83,11 +81,7 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
                 out["lc1"].append(_patch_majority(batch[3], grid_hw).reshape(-1).to(torch.uint8).numpy())
                 out["lc2"].append(_patch_majority(batch[4], grid_hw).reshape(-1).to(torch.uint8).numpy())
 
-            if save_images:
-                to_u8 = lambda t: (t.permute(0, 2, 3, 1) * 255).round().clamp(0, 255).to(torch.uint8).numpy()
-                out["im1"].append(to_u8(im1))
-                out["im2"].append(to_u8(im2))
-            # pixel maps for every split (small: 1 byte per pixel), images only when save_images
+            # pixel maps for every split (small: 1 byte per pixel)
             out["change"].append(change.to(torch.uint8).numpy())
             if len(batch) >= 5:
                 out["lc1_px"].append(batch[3].to(torch.uint8).numpy())
@@ -99,9 +93,8 @@ def extract_split(cfg, split, device, save_images=None, label_thr=0.5):
     arrays["sample"] = np.repeat(np.arange(n_samples, dtype=np.int32), h * w)
     arrays["row"] = np.tile(np.repeat(np.arange(h, dtype=np.int32), w), n_samples)
     arrays["col"] = np.tile(np.arange(w, dtype=np.int32), n_samples * h)
-    meta = {"split": split, "n_samples": n_samples, "grid": [h, w], "label_thr": label_thr,
-            "has_images": bool(save_images), "has_landcover": "lc1" in arrays,
-            "has_pixel_landcover": "lc1_px" in arrays,
+    meta = {"split": split, "n_samples": n_samples, "grid": [h, w], "label_thr": label_thr,  "has_landcover": "lc1" in arrays,
+            "has_landcover": "lc1" in arrays,
             "cfg": {k: v for k, v in cfg.items() if isinstance(v, (str, int, float, bool))}}
     arrays["meta"] = np.array(json.dumps(meta))
     return arrays
@@ -111,21 +104,3 @@ def save_features(arrays, path):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, **arrays)  # uncompressed: much faster to load, features don't compress well anyway
-
-
-def load_features(dataset, encoder, split, root=FEATURES_DIR, with_images=True):
-    """Returns a dict of numpy arrays + 'meta' (dict). with_images=False skips the big image arrays."""
-    path = cache_path(dataset, encoder, split, root)
-    if not path.exists():
-        raise FileNotFoundError(f"{path} not found: run  python scripts/extract_features.py --data {dataset}")
-    with np.load(path) as f:
-        keys = [k for k in f.files if with_images or k not in ("im1", "im2", "change", "lc1_px", "lc2_px")]
-        d = {k: f[k] for k in keys}
-    d["meta"] = json.loads(str(d["meta"]))
-    return d
-
-
-def to_grid(values, meta):
-    """(N,) or (N, C) patch values -> (n_samples, h, w) or (n_samples, h, w, C), e.g. to draw score maps."""
-    h, w = meta["grid"]
-    return values.reshape(meta["n_samples"], h, w, *values.shape[1:])

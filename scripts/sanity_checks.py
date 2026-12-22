@@ -1,128 +1,145 @@
-"""Bug hunt: checks every stage of the pipeline on the real val data, one by one.
+"""Data check: is the dataset on disk complete and readable? Looks only at the files and the label values,
+not at what the images show (no model, no encoder).
 
-    python scripts/sanity_checks.py --data hiucd --encoder dinov3_vits16
-    python scripts/sanity_checks.py --data hiucd --encoder dinov3_vits16 --ckpt checkpoints/<run>.pt
+    python scripts/sanity_checks.py --data hiucd
+    python scripts/sanity_checks.py --data levir
+    python scripts/sanity_checks.py --data hiucd --max_images 4        # first 4 images per split (smoke test)
 
-Each check prints PASS / FAIL / INFO with the numbers behind it.
-  1. labels         : values of the change map, fraction changed, fraction of fully unchanged crops
-  2. image pairing  : T1/T2/label of a crop come from the same place (pixel difference is larger on changes)
-  3. grid orientation: the 16x16 feature grid is aligned with the label grid (no transpose / flip / shift)
-  4. metric pipeline: an oracle predictor gets near-perfect AP through error_map + separability
-  5. zero start     : a fresh transformer gives exactly x_hat = x
-  6. trained model  : (with --ckpt) how far x_hat moves from x, and in which direction
+For every split (train, val, test), as the dataloader reads them (folders from datasets.py, root from the config):
+  1. files    : the T1, T2 and label folders exist and hold exactly the same file names
+  2. count    : number of pairs per split (LEVIR: compared with the official 445 / 64 / 128, train_76 excluded)
+  3. readable : every PNG opens and decodes completely (a truncated download fails here)
+  4. sizes    : T1, T2 and label of a pair have the same size; all images of a split have the same size
+  5. format   : images RGB; labels with the expected channels (Hi-UCD: 3 = lc1, lc2, change; LEVIR: 1)
+  6. values   : label values in the expected set (Hi-UCD land cover 0..9, change 0 / 1 / 2). LEVIR: values other
+                than 0 / 255 are listed as INFO with their pixel count (the loader thresholds at 127)
+Prints PASS / FAIL per check and, per split, the fraction of changed pixels. Exit code 1 if any check fails.
 """
 import argparse
+import os
+import sys
 
 import numpy as np
-import torch
-import torch.nn.functional as F
-from sklearn.metrics import average_precision_score, roc_auc_score
-from torch.utils.data import DataLoader
+from PIL import Image
 
 from pds_cd.config import load_config
-from pds_cd.datasets import build_dataset
-from pds_cd.metrics import error_map, separability
-from pds_cd.model import FeatureTransformer, build_models
-from pds_cd.utils import fixed_rng, get_device
+from pds_cd.datasets import HIUCD_FOLDERS, LEVIRCD_Dataset, SPLITS, list_png
+
+LEVIR_COUNTS = {"train": 445, "val": 64, "test": 128}   # official split sizes
+HIUCD_LC = set(range(10))                                # 0 = unlabelled, 1..9 = land-cover classes
+HIUCD_CHANGE = {0, 1, 2}                                 # change channel: 0 unlabelled, 1 no change, 2 change
+LEVIR_LABEL = {0, 255}
+
+failed = []
 
 
 def report(ok, name, msg):
     tag = {True: "PASS", False: "FAIL", None: "INFO"}[ok]
+    if ok is False:
+        failed.append(name)
     print(f"[{tag}] {name}: {msg}")
 
 
-def auroc_ap(score, lab):
-    return roc_auc_score(lab, score), average_precision_score(lab, score)
+def folders(cfg, split):
+    if cfg["dataset"] == "hiucd":
+        return [os.path.join(cfg["root"], f) for f in HIUCD_FOLDERS[split]]
+    return [os.path.join(cfg["root"], split, sub) for sub in ("A", "B", "label")]
 
 
-@torch.no_grad()
+def read(path):
+    """Fully decoded array, or the error message if the file is unreadable / truncated."""
+    try:
+        with Image.open(path) as im:
+            im.load()
+            return np.asarray(im), im.mode
+    except Exception as err:   # truncated PNG, wrong format, permission ...
+        return None, f"{type(err).__name__}: {err}"
+
+
+def check_split(cfg, split, max_images):
+    name = f"{cfg['dataset']} {split}"
+    dirs = folders(cfg, split)
+    missing = [d for d in dirs if not os.path.isdir(d)]
+    if missing:
+        report(False, f"{name} files", f"missing folder(s) {missing}")
+        return
+    lists = [list_png(d) for d in dirs]
+    s1, s2, s3 = (set(l) for l in lists)
+    if s1 == s2 == s3:
+        report(True, f"{name} files", f"{len(lists[0])} pairs, same names in T1 / T2 / label")
+    else:
+        diff = sorted((s1 ^ s2) | (s1 ^ s3))
+        report(False, f"{name} files", f"names differ between folders, e.g. {diff[:5]} ({len(diff)} in total)")
+    names = sorted(s1 & s2 & s3)
+
+    if cfg["dataset"] == "levir" and not max_images:
+        n = len([x for x in names if x not in LEVIRCD_Dataset.EXCLUDE])
+        expected = LEVIR_COUNTS[split] - len([x for x in LEVIRCD_Dataset.EXCLUDE if x.startswith(split)])
+        report(n == expected, f"{name} count", f"{n} pairs used (expected {expected})")
+    if max_images:
+        names = names[:max_images]
+
+    excluded = LEVIRCD_Dataset.EXCLUDE if cfg["dataset"] == "levir" else set()
+    unreadable, sizes, size_err, fmt_err, val_err = [], set(), [], [], []
+    odd_files, odd_px = [], 0   # LEVIR: label values other than 0 / 255
+    changed = total = 0
+    for n in names:
+        (a1, m1), (a2, m2), (lab, ml) = (read(os.path.join(d, n)) for d in dirs)
+        bad = [(d, m) for d, a, m in zip(("T1", "T2", "label"), (a1, a2, lab), (m1, m2, ml)) if a is None]
+        if bad:
+            if n not in excluded:
+                unreadable.append(f"{n} {bad[0][0]} ({bad[0][1]})")
+            continue
+        sizes.add(a1.shape[:2])
+        if not (a1.shape[:2] == a2.shape[:2] == lab.shape[:2]):
+            size_err.append(f"{n}: T1 {a1.shape[:2]} T2 {a2.shape[:2]} label {lab.shape[:2]}")
+        if m1 != "RGB" or m2 != "RGB":
+            fmt_err.append(f"{n}: images {m1} / {m2}")
+        if cfg["dataset"] == "hiucd":
+            if lab.ndim != 3 or lab.shape[2] < 3:
+                fmt_err.append(f"{n}: label shape {lab.shape}, expected 3 channels")
+                continue
+            for c, allowed in ((0, HIUCD_LC), (1, HIUCD_LC), (2, HIUCD_CHANGE)):
+                extra = set(np.unique(lab[..., c]).tolist()) - allowed
+                if extra:
+                    val_err.append(f"{n} channel {c}: {sorted(extra)}")
+            changed += int((lab[..., 2] == 2).sum())
+        else:
+            if lab.ndim == 3:   # saved as RGB: the loader takes .convert("L"), fine if the channels are equal
+                fmt_err.append(f"{n}: label has {lab.shape[2]} channels (loader converts to grey)")
+                lab = np.asarray(Image.open(os.path.join(dirs[2], n)).convert("L"))
+            odd = ~np.isin(lab, list(LEVIR_LABEL))
+            if odd.any():   # not a download error: the loader maps > 127 to change, the rest to no change
+                odd_files.append(f"{n}: {sorted(np.unique(lab[odd]).tolist())}")
+                odd_px += int(odd.sum())
+            changed += int((lab > 127).sum())
+        total += lab.shape[0] * lab.shape[1]
+
+    report(not unreadable, f"{name} readable", f"{len(names) - len(unreadable)}/{len(names)} pairs decode"
+           + (f"; e.g. {unreadable[:3]}" if unreadable else "")
+           + (f" ({sorted(excluded & set(names))} excluded on purpose)" if excluded & set(names) else ""))
+    report(not size_err and len(sizes) <= 1, f"{name} sizes",
+           f"image size {sorted(sizes)}" + (f"; mismatches e.g. {size_err[:3]}" if size_err else ""))
+    report(not fmt_err, f"{name} format", "images RGB, labels as expected" if not fmt_err else f"e.g. {fmt_err[:3]}")
+    report(not val_err, f"{name} values", "label values in the expected set" if not val_err else f"e.g. {val_err[:3]}")
+    if odd_files:
+        report(None, f"{name} label values", f"{len(odd_files)} files with values other than 0 / 255 ({odd_px} pixels, "
+               f"{odd_px / max(total, 1):.4%} of all), e.g. {odd_files[:3]}; the loader counts > 127 as change")
+    if total:
+        report(None, f"{name} changes", f"{changed / total:.2%} changed pixels")
+
+
 def main():
-    p = argparse.ArgumentParser()
-    p.add_argument("--ckpt", default=None)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     args, rest = p.parse_known_args()
-    cfg = load_config(rest)
-    device = get_device()
-    enc, tr = build_models(cfg, device)
-    if args.ckpt:
-        ck = torch.load(args.ckpt, map_location=device)
-        tr.load_state_dict(ck["transformer"])
-    enc.eval(); tr.eval()
-
-    ds = build_dataset(cfg, "val")
-    loader = DataLoader(ds, batch_size=16, shuffle=False, num_workers=4)   # same as train.py / evaluate.py
-    X, Y, XH, IM1, IM2, LAB = [], [], [], [], [], []
-    with fixed_rng(cfg["eval_seed"]):                                     # same val crops as training
-        for b in loader:
-            im1, im2, cm = b[0].to(device), b[1].to(device), b[2]
-            x, y = enc(im1), enc(im2)
-            X.append(x.cpu()); Y.append(y.cpu()); XH.append(tr(x).cpu())
-            IM1.append(im1.cpu()); IM2.append(im2.cpu()); LAB.append(cm)
-    x, y, xh = torch.cat(X), torch.cat(Y), torch.cat(XH)
-    im1, im2, lab = torch.cat(IM1), torch.cat(IM2), torch.cat(LAB)
-    n, C, h, w = x.shape
-    H, W = lab.shape[-2:]
-    print(f"val: {n} crops {H}x{W}, features {C} x {h}x{w}, device {device}\n")
-
-    # 1. labels -----------------------------------------------------------------------------------
-    vals = torch.unique(lab).tolist()
-    report(set(vals) <= {0, 1}, "labels", f"values {vals}, changed pixels {lab.float().mean():.2%}, "
-           f"crops with no changed pixel {(lab.flatten(1).amax(1) == 0).float().mean():.2%}")
-
-    # 2. image pairing: if T1/T2/label came from different places, the pixel difference would not
-    #    be larger on changed pixels (AUROC ~ 0.5)
-    d_pix = (im1 - im2).abs().mean(1)                                       # (n, H, W)
-    a, _ = auroc_ap(d_pix.flatten().numpy(), lab.flatten().numpy())
-    report(a > 0.6, "image pairing", f"AUROC of raw RGB difference |T1 - T2| vs labels = {a:.3f} (0.5 = no link)")
-
-    # 3. grid orientation: raw feature error on the 16x16 grid vs patch labels under every transform.
-    #    The identity must be clearly the best, otherwise a reshape / permute mixes up rows and columns.
-    err = ((y - x) ** 2).mean(1)                                            # (n, h, w)
-    frac = F.adaptive_avg_pool2d(lab.float().unsqueeze(1), (h, w)).squeeze(1)
-    plab = (frac > 0.5).numpy().ravel()
-    transforms = {
-        "identity": lambda t: t, "transpose": lambda t: t.transpose(-1, -2),
-        "flip rows": lambda t: t.flip(-2), "flip cols": lambda t: t.flip(-1), "rot180": lambda t: t.flip(-1, -2),
-        "shift +1 row": lambda t: t.roll(1, -2), "shift +1 col": lambda t: t.roll(1, -1),
-    }
-    res = {k: auroc_ap(f(err).numpy().ravel(), plab)[0] for k, f in transforms.items()}
-    best = max(res, key=res.get)
-    report(best == "identity" and res["identity"] - max(v for k, v in res.items() if k != "identity") > 0.02,
-           "grid orientation", "patch AUROC " + ", ".join(f"{k} {v:.3f}" for k, v in res.items()))
-
-    # 4. metric pipeline: oracle x_hat = y on patches without change, x elsewhere -> error only on
-    #    changed patches. Through the same error_map + separability as training, AP must be high.
-    unch = (frac == 0).unsqueeze(1)                                         # (n, 1, h, w)
-    oracle = torch.where(unch, y, x)
-    e_or = error_map(oracle, y, (H, W)).flatten().numpy()
-    s = separability(e_or, lab.flatten().numpy().astype(np.uint8))
-    report(s["ap"] > 0.8, "metric pipeline", f"oracle AUROC {s['auroc']:.3f}, AP {s['ap']:.3f} "
-           f"(below 1 only because of 16x16 patches upsampled to pixels)")
-    s_raw = separability(error_map(x, y, (H, W)).flatten().numpy(), lab.flatten().numpy().astype(np.uint8))
-    report(None, "raw baseline", f"pixel AUROC {s_raw['auroc']:.4f}, AP {s_raw['ap']:.4f} (W&B val/*_raw should match)")
-
-    # 5. zero start: a freshly built transformer must output exactly x
-    fresh = FeatureTransformer(embed_dim=C, n_heads=cfg["n_heads"], n_encoder_layers=cfg["n_encoder_layers"],
-                               n_decoder_layers=cfg["n_decoder_layers"], dropout=cfg["dropout"],
-                               n_tokens=h * w).eval()
-    xs = x[:4]
-    report(torch.equal(fresh(xs), xs), "zero start", f"max |x_hat - x| = {(fresh(xs) - xs).abs().max():.2e}")
-
-    # 6. trained model
-    if args.ckpt:
-        corr = xh - x
-        target = y - x
-        m = unch.expand_as(x)                                               # unchanged patches only
-        cos = F.cosine_similarity(corr.permute(0, 2, 3, 1).reshape(-1, C), target.permute(0, 2, 3, 1).reshape(-1, C), dim=1)
-        cos_u = cos[unch.flatten()].mean().item()
-        cos_c = cos[(frac > 0.5).flatten()].mean().item()
-        rel = (corr.norm(dim=1).mean() / target.norm(dim=1).mean()).item()
-        mse_raw, mse_mod = (target[m] ** 2).mean().item(), ((y - xh)[m] ** 2).mean().item()
-        report(None, "trained model", f"|correction| / |y - x| = {rel:.2f}; cosine(correction, y - x): "
-               f"unchanged patches {cos_u:.3f}, changed patches {cos_c:.3f}; unchanged MSE {mse_mod:.4f} vs raw {mse_raw:.4f}")
-        s_mod = separability(error_map(xh, y, (H, W)).flatten().numpy(), lab.flatten().numpy().astype(np.uint8))
-        report(None, "trained model", f"pixel AUROC {s_mod['auroc']:.4f}, AP {s_mod['ap']:.4f} (W&B val/*_model should match)")
+    cfg = load_config(rest)   # --data, --max_images and any other config key (ignored here)
+    print(f"{cfg['dataset']} in {cfg['root']}\n")
+    for split in SPLITS:
+        check_split(cfg, split, cfg.get("max_images"))
+        print()
+    print(f"{'all checks passed' if not failed else f'{len(failed)} check(s) failed: {failed}'}")
+    sys.exit(1 if failed else 0)
 
 
 if __name__ == "__main__":
     main()
-

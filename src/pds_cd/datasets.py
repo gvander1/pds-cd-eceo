@@ -4,7 +4,6 @@ HiUCD_Dataset
   everything=True  -> (im1, im2, changemap, landcover1, landcover2)
   everything=False -> (im1, landcover1)                                (default)
 LEVIRCD_Dataset    -> (im1, im2, changemap)
-get_name=True appends the file name (+ "#tileK" for tiled val/test samples) at the end.
  
 Augmentation (same default for both): augment=None -> on for 'train', off for 'val'/'test'.
 Random flips H/V + rotation 0/90/180/270, applied identically to every image and label map.
@@ -84,15 +83,15 @@ HIUCD_FOLDERS = {
 class HiUCD_Dataset(Dataset):
     # cropsize modifié à 224 pour que ce soit un multiple de 14 pour l'encoder DINOv2
     def __init__(self, cropsize=224, type="train", root=HiUCD_ROOT, augment=None,
-                                  small=False, size=10, everything=False, get_name=False, preload=False,
-                                  eval_tiles=False, domain_shift=None):
+                                  everything=False, preload=False, eval_tiles=False, domain_shift=None,
+                                  max_images=None):
         if type not in SPLITS:
             raise ValueError(f"type must be one of {SPLITS}, got {type!r}")
  
         f1, f2, fcd = (os.path.join(root, f) for f in HIUCD_FOLDERS[type])
         names1, names2, names_cd = list_png(f1), list_png(f2), list_png(fcd)
         check_pairs(names1, names2, names_cd, os.path.dirname(f1))
-        names = names1[:size] if small else names1
+        names = names1[:max_images] if max_images else names1   # max_images: quick runs (smoke test)
  
         self.im1 = [os.path.join(f1, n) for n in names]
         self.im2 = [os.path.join(f2, n) for n in names]
@@ -101,7 +100,6 @@ class HiUCD_Dataset(Dataset):
         self.type = type
         self.cropsize = cropsize
         self.everything = everything
-        self.get_name = get_name
         self.augment = (type == "train") if augment is None else augment
         self.domain_shift = domain_shift   # None, or a function applied to T2 (see make_domain_shift)
         # eval_tiles=True: val / test = fixed grid of non-overlapping tiles covering the whole image (every pixel
@@ -159,9 +157,6 @@ class HiUCD_Dataset(Dataset):
             out = (image1, image2, changemap, landcover1, landcover2)
         else:
             out = (image1, landcover1)
-        if self.get_name:
-            name = os.path.basename(self.im1[idx])
-            out = out + (name if tile is None else f"{name}#tile{tile}",)
         return out
  
  
@@ -173,7 +168,7 @@ class LEVIRCD_Dataset(Dataset):
     Layout: root/{train,val,test}/{A,B,label}/*.png   (445 / 64 / 128 pairs)
     A = t1, B = t2, label: 0 = no change, 255 = building change.
  
-    Returns (image1, image2, changemap) [+ name if get_name]
+    Returns (image1, image2, changemap)
       image1, image2 : float (3, cropsize, cropsize) in [0, 1]
       changemap      : long (cropsize, cropsize) in {0, 1}
  
@@ -187,7 +182,7 @@ class LEVIRCD_Dataset(Dataset):
     EXCLUDE = {"train_76.png"}  # label unreadable on the workstation disk
  
     def __init__(self, cropsize=256, type="train", root=LEVIR_ROOT, augment=None,
-                                  small=False, size=10, get_name=False, val_tiles=False, preload=False):
+                                  val_tiles=False, preload=False, max_images=None):
         if type not in SPLITS:
             raise ValueError(f"type must be one of {SPLITS}, got {type!r}")
  
@@ -199,11 +194,10 @@ class LEVIRCD_Dataset(Dataset):
         names1 = list_png(self.folder_i1)
         check_pairs(names1, list_png(self.folder_i2), list_png(self.folder_cd), split_root)
         names = [n for n in names1 if n not in self.EXCLUDE]
-        self.names = names[:size] if small else names
+        self.names = names[:max_images] if max_images else names   # max_images: quick runs (smoke test)
  
         self.type = type
         self.cropsize = cropsize
-        self.get_name = get_name
         self.augment = (type == "train") if augment is None else augment
  
         with Image.open(os.path.join(self.folder_i1, self.names[0])) as im:  # all images assumed same size
@@ -254,8 +248,6 @@ class LEVIRCD_Dataset(Dataset):
         name = self.names[img_idx]
         images = self.cache[name] if self.cache is not None else self._load(name)
         image1, image2, changemap = self.transform(*images, tile)
-        if self.get_name:
-            return image1, image2, changemap, (name if tile is None else f"{name}#tile{tile}")
         return image1, image2, changemap
  
  
@@ -275,8 +267,10 @@ def build_dataset(cfg, split, augment=None):
                              eval_tiles=cfg.get("eval_tiles", False),
                              domain_shift=make_domain_shift(cfg.get("domain_shift", "none"), cfg.get("shift_brightness", 0.1),
                                                             cfg.get("shift_contrast", 0.2), cfg.get("shift_saturation", 0.0),
-                                                            cfg.get("shift_hue", 0.02)))
+                                                            cfg.get("shift_hue", 0.02)),
+                             max_images=cfg.get("max_images"))
     if cfg["dataset"] == "levir":
         return LEVIRCD_Dataset(cropsize=cfg["crop"], type=split, root=cfg["root"], augment=augment,
-                               val_tiles=cfg.get("val_tiles", False), preload=cfg.get("preload", False))   
+                               val_tiles=cfg.get("val_tiles", False), preload=cfg.get("preload", False),
+                               max_images=cfg.get("max_images"))  
     raise ValueError(f"Unknown dataset {cfg['dataset']!r}")

@@ -30,6 +30,7 @@ num_workers: 4
 preload: true              # Hi-UCD: decode all images once and keep them in RAM (faster, needs RAM)
 cache_val: true            # encode the val set once per run (frozen encoder, fixed crops)
 seed: 0                    # model init, shuffling, train crops / augmentation
+max_images: null           # quick runs: only the first N images of each split (smoke test); null = all
 tiles: 1                   # >1: encoder sees the full image, features cut into tiles x tiles (use with crop 1024)
 
 domain_shift: none         # Hi-UCD only: none | fixed = same colour change of T2 (T1 untouched) on train, val and test
@@ -43,6 +44,5 @@ encoder_defaults:
   sam_vitb: {crop: 1024, tiles: 4}   # SAM sees the whole 1024 image at native resolution, 64x64 grid cut into 4x4 tiles of 16x16
 # --- evaluation ---
 eval_seed: 42              # fixes the random val crops of Hi-UCD (LEVIR val is tiled, unaffected)
-epoch_eval_pixels: 1000000 # pixels subsampled for the per-epoch AUROC/AP (final eval uses all)
 n_vis: 8                   # number of examples logged as images by evaluate.py
 log_model: false           # also upload the checkpoint to W&B as an artifact

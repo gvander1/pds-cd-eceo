@@ -34,14 +34,13 @@ def error_map(pred, target, size):
 
 
 @torch.no_grad()
-def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=False):  #loader of one split (val or test), encoder,tr the trained transforme, max_pixels: if set keep only a random subsample of pixels at the end
+def collect_errors(loader, enc, tr, device, on_device=False):  # loader of one split (val or test), enc the encoder, tr the trained transformer
     """Run the whole loader once. Returns
         {"model": float32 array, "raw": float32 array, "labels": uint8 array,
          "feat_loss_unchanged": float, "feat_loss_unchanged_raw": float}
     model / raw / labels: per-pixel errors and labels on ALL pixels (needed for AUROC, AP, F1).
     feat_loss_unchanged(_raw): mean feature MSE of x_hat (resp. x, copy T1) vs y, only over the patches
     with no changed pixel -> how well the model predicts "normal" T2.
-    max_pixels: random subsample of pixels (same positions for both methods) to keep it fast.
     """
     enc.eval()
 
@@ -50,7 +49,7 @@ def collect_errors(loader, enc, tr, device, max_pixels=None, seed=0, on_device=F
             im1, im2 = batch[0].to(device), batch[1].to(device)
             cm = split_tiles(batch[2], getattr(enc, "tiles", 1))   # full-image encoders return one sample per tile
             yield enc(im1), enc(im2), cm
-    return _errors_from_batches(batches(), tr, device, max_pixels, seed, on_device)
+    return _errors_from_batches(batches(), tr, device, on_device)
 
 
 @torch.no_grad()
@@ -69,13 +68,13 @@ def encode_split(loader, enc, device):
 
 
 @torch.no_grad()
-def collect_errors_cached(feats, tr, device, max_pixels=None, seed=0, on_device=False):
+def collect_errors_cached(feats, tr, device, on_device=False):
     """collect_errors on features from encode_split: identical output, without running the encoder again."""
     batches = ((x.to(device, non_blocking=True), y.to(device, non_blocking=True), cm) for x, y, cm in feats)
-    return _errors_from_batches(batches, tr, device, max_pixels, seed, on_device)
+    return _errors_from_batches(batches, tr, device, on_device)
 
 
-def _errors_from_batches(batches, tr, device, max_pixels, seed, on_device):
+def _errors_from_batches(batches, tr, device, on_device):
     """Shared core of collect_errors / collect_errors_cached. batches yields (x, y, cm): x, y features on device,
     cm the change map (CPU) cut like the features."""
     tr.eval()
@@ -103,9 +102,6 @@ def _errors_from_batches(batches, tr, device, max_pixels, seed, on_device):
     else:
         out = {m: torch.cat(v).numpy() for m, v in errs.items()}
         out["labels"] = torch.cat(labels).numpy()
-    if not on_device and max_pixels is not None and out["labels"].size > max_pixels:
-        idx = np.random.default_rng(seed).choice(out["labels"].size, max_pixels, replace=False)
-        out = {k: v[idx] for k, v in out.items()}
     out["feat_loss_unchanged"] = unch_sum["model"] / max(unch_n, 1)
     out["feat_loss_unchanged_raw"] = unch_sum["raw"] / max(unch_n, 1)
     out["feat_loss_changed"] = chg_sum["model"] / max(chg_n, 1)       # x_hat vs y on changed patches: should stay HIGH
