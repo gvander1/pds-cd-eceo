@@ -24,13 +24,11 @@ OUT = ROOT / "logs" / "hparam_search"
 
 # (dataset, encoder) in run order: cheaper encoders first, ViT-L last. Comment a line out to skip it.
 PAIRS = [
-    ("hiucd", "dinov3_vits16"),
     ("hiucd", "dinov3_vitb16"),
     ("hiucd", "clip_vitb16"),
     ("hiucd", "smarties_vitb"),
     ("hiucd", "anysat"),
     ("hiucd", "sam_vitb"),
-    ("levir", "dinov3_vits16"),
     ("levir", "dinov3_vitb16"),
     ("levir", "clip_vitb16"),
     ("levir", "smarties_vitb"),

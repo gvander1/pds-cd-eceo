@@ -10,6 +10,16 @@ Random flips H/V + rotation 0/90/180/270, applied identically to every image and
  
 Randomness (crops + augmentation) uses the torch RNG only, so a single
 torch.manual_seed(0) right before iterating a loader reproduces exactly the same samples.
+Both classes are built the same way:
+  __init__    : list the files, decide random crop vs tile grid, optionally preload
+  _open(idx)  : open the T1, T2 and label PNG of image idx (PIL, full size)
+  transform   : cut the same window (crop_window) in the three, convert to tensors (+ domain shift on T2, Hi-UCD)
+  __getitem__ : sample number -> (image, tile), transform, decode the labels, augment, return
+Only the label decoding differs, because the label files differ:
+  Hi-UCD = one PNG with 3 channels (land cover T1, land cover T2, change 0 / 1 / 2)
+  LEVIR  = one single-channel PNG, black 0 = no change / white 255 = change (binarised at > 127)
+Change map returned by both: long (crop, crop) in {0, 1}.
+
 """
 import os
  
@@ -57,6 +67,21 @@ def paired_augment(*tensors):
         tensors = [torch.rot90(t, k, dims=(-2, -1)) for t in tensors]
     return tuple(tensors)
 
+def crop_window(img_h, img_w, cs, tiles_x, tile=None):
+    """Top-left corner (i, j) of the cs x cs window to cut.
+    tile=None: random position, drawn on the torch RNG exactly like torchvision's RandomCrop.get_params
+               (row then column; no draw when the crop is the whole image).
+    tile=k   : tile k of the fixed grid, row-major (tiles_x tiles per row): k -> (row, col) = divmod(k, tiles_x).
+    Used by HiUCD_Dataset.transform and LEVIRCD_Dataset.transform."""
+    if tile is None:
+        if img_h == cs and img_w == cs:          # crop = whole image (e.g. SAM, crop 1024): nothing to draw
+            return 0, 0
+        i = int(torch.randint(0, img_h - cs + 1, (1,)))   # random top row, 0 .. img_h - cs
+        j = int(torch.randint(0, img_w - cs + 1, (1,)))   # random left column, 0 .. img_w - cs
+        return i, j
+    r, c = divmod(tile, tiles_x)                 # tile number -> (row, column) in the grid
+    return r * cs, c * cs
+
 def make_domain_shift(mode, brightness, contrast, saturation, hue):
     """Colour change applied to T2 only (simulates another sensor / season between the two dates).
     mode 'fixed': the same brightness, contrast, saturation and hue change on every T2 (systematic gap between
@@ -83,6 +108,22 @@ HIUCD_FOLDERS = {
  
  
 class HiUCD_Dataset(Dataset):
+    """Change detection + land cover dataset for Hi-UCD mini (1024x1024 RGB, 0.1 m/px, Tallinn).
+
+    Layout: root/HiUCD_mini/{split}/image/{year}/9/*.png and .../mask_merge/{year1}_{year2}/9/*.png
+    (train / val: 2017 -> 2018, test: 2018 -> 2019). Label PNG channels: land cover T1, land cover T2
+    (0 = unlabelled, 1..9 = classes), change (0 = unlabelled, 1 = no change, 2 = change).
+
+    Returns (everything=True, used by build_dataset): (image1, image2, changemap, landcover1, landcover2)
+      image1, image2         : float (3, cropsize, cropsize) in [0, 1]
+      changemap              : int (cropsize, cropsize) in {0, 1}   (unlabelled counted as no change)
+      landcover1, landcover2 : long (cropsize, cropsize) in 0..9
+
+    Cropping (cropsize = cfg["crop"], 256):
+      - train      : one random crop per image per epoch
+      - val / test : one random crop per image, or with eval_tiles=True a fixed grid of non-overlapping
+                     tiles covering the whole image (1024 / 256 -> 16 per image)
+    """
     # cropsize modifié à 224 pour que ce soit un multiple de 14 pour l'encoder DINOv2
     def __init__(self, cropsize=224, type="train", root=HiUCD_ROOT, augment=None,
                                   everything=False, preload=False, eval_tiles=False, domain_shift=None,
@@ -125,14 +166,12 @@ class HiUCD_Dataset(Dataset):
 
  
     def transform(self, im1, im2, lab, tile=None):
-        if tile is None:   # random crop (train, and val / test unless eval_tiles); seed the torch RNG for reproducible val
-            i, j, h, w = v2.RandomCrop.get_params(im1, output_size=(self.cropsize, self.cropsize))
-        else:              # deterministic tile, row-major
-            r, c = divmod(tile, self.tiles_x)
-            i, j, h, w = r * self.cropsize, c * self.cropsize, self.cropsize, self.cropsize
-        im1 = TF.to_tensor(TF.crop(im1, i, j, h, w))
-        im2 = TF.to_tensor(TF.crop(im2, i, j, h, w))
-        lab = TF.to_tensor(TF.crop(lab, i, j, h, w))  # mask NOT converted: keeps class ids
+        cs = self.cropsize
+        # tile None: random window (train, and val / test unless eval_tiles); tile k: fixed tile k of the grid
+        i, j = crop_window(self.img_h, self.img_w, cs, self.tiles_x, tile)
+        im1 = TF.to_tensor(TF.crop(im1, i, j, cs, cs))
+        im2 = TF.to_tensor(TF.crop(im2, i, j, cs, cs))
+        lab = TF.to_tensor(TF.crop(lab, i, j, cs, cs))  # mask NOT converted: keeps class ids (3 channels, id / 255)
         if self.domain_shift is not None:
             im2 = self.domain_shift(im2)              # T2 only, on every split
         return im1, im2, lab
@@ -149,7 +188,7 @@ class HiUCD_Dataset(Dataset):
         # *255 recovers the uint8 ids exactly (checked: float32 round-trip is exact for 0..255)
         landcover1 = (masks[0] * 255).long()
         landcover2 = (masks[1] * 255).long()
-        changemap = ((masks[2] * 255) == 2).int()  # binary: 1 = change
+        changemap = ((masks[2] * 255) == 2).long()  # binary: 1 = change (0 unlabelled and 1 no change -> 0)
  
         if self.augment:
             image1, image2, changemap, landcover1, landcover2 = paired_augment(
@@ -169,6 +208,7 @@ class LEVIRCD_Dataset(Dataset):
  
     Layout: root/{train,val,test}/{A,B,label}/*.png   (445 / 64 / 128 pairs)
     A = t1, B = t2, label: 0 = no change, 255 = building change.
+    LEVIR = one single-channel PNG, black 0 = no change / white 255 = change; turned into 0 / 1 (> 127) in transform
  
     Returns (image1, image2, changemap)
       image1, image2 : float (3, cropsize, cropsize) in [0, 1]
@@ -213,12 +253,13 @@ class LEVIRCD_Dataset(Dataset):
         self.random_crop = type == "train" or (type == "val" and not val_tiles)
         self.tiles_per_image = 1 if self.random_crop else self.tiles_y * self.tiles_x
         # preload=True: decode every PNG once and keep it in RAM (same samples, only faster)
-        self.cache = {n: self._load(n) for n in self.names} if preload else None
+        self.cache = [self._open(i) for i in range(len(self.names))] if preload else None
  
     def __len__(self):
         return len(self.names) * self.tiles_per_image
  
-    def _load(self, name):
+    def _open(self, idx):
+        name = self.names[idx]
         im1 = Image.open(os.path.join(self.folder_i1, name)).convert("RGB")
         im2 = Image.open(os.path.join(self.folder_i2, name)).convert("RGB")
         lab = Image.open(os.path.join(self.folder_cd, name)).convert("L")  # robust if label saved as RGB
@@ -226,32 +267,23 @@ class LEVIRCD_Dataset(Dataset):
  
     def transform(self, im1, im2, lab, tile=None):
         cs = self.cropsize
-        if tile is None:  # random crop (train, val)
-            i = int(torch.randint(0, self.img_h - cs + 1, (1,)))
-            j = int(torch.randint(0, self.img_w - cs + 1, (1,)))
-        else:             # deterministic tile (test, or val with val_tiles= True)
-            r, c = divmod(tile, self.tiles_x)
-            i, j = r * cs, c * cs
- 
+        # tile None: random window (train, and val unless val_tiles); tile k: fixed tile k of the grid (test)
+        i, j = crop_window(self.img_h, self.img_w, cs, self.tiles_x, tile)
         im1 = TF.to_tensor(TF.crop(im1, i, j, cs, cs))
         im2 = TF.to_tensor(TF.crop(im2, i, j, cs, cs))
-        lab = (TF.pil_to_tensor(TF.crop(lab, i, j, cs, cs))[0] > 127).long()  # 255 -> 1
- 
-        if self.augment:
-            im1, im2, lab = paired_augment(im1, im2, lab)
+        lab = TF.pil_to_tensor(TF.crop(lab, i, j, cs, cs))[0]   # raw uint8 (cs, cs), 0 / 255
         return im1, im2, lab
- 
+
     def __getitem__(self, idx):
-        if self.random_crop:
-            img_idx, tile = idx, None
-        else:
-            img_idx, tile = divmod(idx, self.tiles_per_image)
- 
-        name = self.names[img_idx]
-        images = self.cache[name] if self.cache is not None else self._load(name)
-        image1, image2, changemap = self.transform(*images, tile)
+        idx, tile = (idx, None) if self.random_crop else divmod(idx, self.tiles_per_image)   # sample -> (image, tile)
+        image1, image2, lab = self.cache[idx] if self.cache is not None else self._open(idx)  # from RAM if preloaded, else from disk
+        image1, image2, lab = self.transform(image1, image2, lab, tile)                       # crop
+
+        changemap = (lab > 127).long()   # binary: 255 -> 1 = change, 0 -> 0 (odd values > 127 count as change)
+
+        if self.augment:
+            image1, image2, changemap = paired_augment(image1, image2, changemap)
         return image1, image2, changemap
- 
  
 # ---------------------------------------------------------------- entry point for scripts
  

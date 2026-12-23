@@ -1,6 +1,5 @@
 """Smoke test: runs the whole pipeline on a few images and checks that every step finishes and writes its outputs.
-
-    python scripts/smoke_test.py                                  # Hi-UCD + LEVIR, dinov3_vits16, 4 images per split
+python scripts/smoke_test.py                                  # Hi-UCD + LEVIR, dinov3_vitb16, 4 images per split                             
     python scripts/smoke_test.py --data hiucd --encoder dinov3_vitb16 --n-images 2
     python scripts/smoke_test.py --keep                           # keep the temporary folder to look at the outputs
 
@@ -102,7 +101,7 @@ class Runner:
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--data", nargs="+", default=["hiucd", "levir"], choices=["hiucd", "levir"])
-    p.add_argument("--encoder", default="dinov3_vits16")
+    p.add_argument("--encoder", default="dinov3_vitb16")
     p.add_argument("--n-images", type=int, default=4, help="images per split (max_images)")
     p.add_argument("--n-heads", type=int, default=None, help="default: as in hparam_search.py for this encoder")
     p.add_argument("--keep", action="store_true", help="keep the temporary folder (always kept on failure)")

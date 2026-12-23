@@ -3,7 +3,7 @@
 project: pds-cd-v2                   # W&B project name
 
 # --- encoder (frozen) ---
-encoder: dinov3_vits16     # dinov3_vits16 | dinov3_vitb16 | dinov3_vitl16 | dinov3_vitl16_sat | sam_vitb | resnet50_l3 | dinov2_*
+encoder: dinov3_vitb16     # dinov3_vitb16 | dinov3_vitl16_sat | sam_vitb | anysat | clip_vitb16 | smarties_vitb
 resize_to: 224             # crop is resized to this before DINOv2 (multiple of 14 -> 16x16 patches)
 
 # --- FeatureTransformer ---

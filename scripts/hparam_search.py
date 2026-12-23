@@ -62,9 +62,8 @@ FIXED = {
     "preload": True,
 }
 # n_heads per encoder: head dim 64 everywhere (fixed, not searched)
-HEADS = {"dinov2_vits14": 6, "dinov3_vits16": 6, "dinov3_vitb16": 12, "resnet50_l3": 16,
-         "dinov3_vitl16": 16, "dinov3_vitl16_sat": 16, "sam_vitb": 4,
-         "clip_vitb16": 12, "clip_vitl14": 16, "smarties_vitb": 12, "smarties_vitl": 16, "anysat": 12}
+HEADS = {"dinov3_vitb16": 12, "dinov3_vitl16_sat": 16, "sam_vitb": 4, "anysat": 12, "clip_vitb16": 12,
+         "smarties_vitb": 12}
 
 # Reference config; every searched config = SOCLE + a few overrides
 SOCLE = {"lr": 3e-4, "weight_decay": 1e-2, "pct_start": 0.1, "epochs": 100,
