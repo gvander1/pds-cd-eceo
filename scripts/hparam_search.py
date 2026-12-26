@@ -62,8 +62,11 @@ FIXED = {
     "preload": True,
 }
 # n_heads per encoder: head dim 64 everywhere (fixed, not searched)
-HEADS = {"dinov3_vitb16": 12, "dinov3_vitl16_sat": 16, "sam_vitb": 4, "anysat": 12, "clip_vitb16": 12,
-         "smarties_vitb": 12}
+def default_heads(data, encoder):
+    """n_heads of this encoder from the config (encoder_defaults in configs/base.yaml, head dim 64; fixed, not searched)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+    from pds_cd.config import load_config
+    return load_config(["--data", data, "--encoder", encoder])["n_heads"]
 
 # Reference config; every searched config = SOCLE + a few overrides
 SOCLE = {"lr": 3e-4, "weight_decay": 1e-2, "pct_start": 0.1, "epochs": 100,
@@ -594,14 +597,12 @@ def main():
     p.add_argument("--stage", choices=["0", "1", "2", "3", "4", "5", "7", "all"],
                    help="all = stages 0 to 6 one after the other (stage 7 is run separately, see encoder_sweep.py)")
     p.add_argument("--summary", action="store_true", help="only rewrite summary.md")
-    p.add_argument("--n-heads", type=int, help="default: HEADS[encoder] (head dim 64)")
+    p.add_argument("--n-heads", type=int, help="default: n_heads of the encoder in configs/base.yaml (head dim 64)")
     p.add_argument("--final-norm", type=lambda s: s.lower() == "true", default=None,
                    help="true / false: force encoder_final_norm for stages 1-3 instead of the stage-0 decision")
     p.add_argument("--dry-run", action="store_true")
     args = p.parse_args()
-    args.n_heads = args.n_heads or HEADS.get(args.encoder)
-    if args.n_heads is None:
-        p.error(f"no default n_heads for {args.encoder}: pass --n-heads")
+    args.n_heads = args.n_heads or default_heads(args.data, args.encoder)
     s = Search(args)
     if args.summary:
         s.write_summary()

@@ -26,7 +26,7 @@ def main():
     run = wandb.init(project=cfg["project"], config=cfg, job_type="train", dir=ROOT,
                      group=f"{cfg['dataset']}-{cfg['encoder']}", id=run_id,
                      name=f"{cfg['dataset']}-{cfg['encoder']}-seed{cfg['seed']}-{run_id}")
-    cfg = dict(wandb.config)  # a sweep may have overridden values --> reads the config from WandB
+    cfg = dict(wandb.config)  # a sweep may have overridden values --> reads the config from WandB, in case of a sweep in wandb
     seed_everything(cfg["seed"]) #fixies the transformers initial weights, the dropout mask and the random train crops so the same seed gives the same run 
     device = get_device()
 
@@ -42,9 +42,9 @@ def main():
     enc, tr = build_models(cfg, device)                       # unchanged (line 61)
 
     # weight decay only on the weight matrices (2-D: attention, MLP, out_head);
-    # none on biases, LayerNorm gamma/beta, pos_embed, query_embed
-    decay = [p for p in tr.parameters() if p.ndim == 2]
-    no_decay = [p for p in tr.parameters() if p.ndim != 2]
+    # none on biases, LayerNorm gamma/beta and pos_embed
+    decay = [p for p in tr.parameters() if p.ndim == 2] #matrices 
+    no_decay = [p for p in tr.parameters() if p.ndim != 2] #everything else (1-D), 3-D) etc 
     param_groups = [{"params": decay, "weight_decay": cfg["weight_decay"]},
                     {"params": no_decay, "weight_decay": 0.0}]
     opt = torch.optim.AdamW(param_groups, lr=cfg["lr"], betas=(0.9, cfg["beta2"]))

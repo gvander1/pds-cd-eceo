@@ -28,7 +28,7 @@ from torch.utils.data import DataLoader
 
 from .config import ROOT
 from .datasets import build_dataset
-from .model import build_encoder as _build_encoder
+from .model import build_encoder as _build_encoder, split_tiles
 from .utils import fixed_rng
 
 FEATURES_DIR = ROOT / "features"
@@ -64,8 +64,13 @@ def extract_split(cfg, split, device, label_thr=0.5):
             im1, im2, change = batch[0], batch[1], batch[2].float()
             x = enc(im1.to(device))                      # (B, C, h, w)
             y = enc(im2.to(device))
+            # full-image encoders (tiles > 1, SAM) return k x k tiles per image: cut the label maps at the same
+            # places so that features and labels stay aligned (as metrics.collect_errors does)
+            k = getattr(enc, "tiles", 1)
+            change = split_tiles(change, k)
+            lcs = [split_tiles(batch[i], k) for i in (3, 4)] if len(batch) >= 5 else []
             grid_hw = tuple(x.shape[-2:])
-            B, C = x.shape[:2]
+            B, C = x.shape[:2]                           # B = images x k*k tiles
 
             # (B, C, h, w) -> (B*h*w, C), rows ordered (sample, row, col)
             out["x"].append(x.permute(0, 2, 3, 1).reshape(-1, C).half().cpu().numpy())
@@ -78,14 +83,14 @@ def extract_split(cfg, split, device, label_thr=0.5):
             out["label"].append((frac > label_thr).to(torch.uint8).numpy())
 
             if len(batch) >= 5:  # Hi-UCD: (im1, im2, change, lc1, lc2)
-                out["lc1"].append(_patch_majority(batch[3], grid_hw).reshape(-1).to(torch.uint8).numpy())
-                out["lc2"].append(_patch_majority(batch[4], grid_hw).reshape(-1).to(torch.uint8).numpy())
+                out["lc1"].append(_patch_majority(lcs[0], grid_hw).reshape(-1).to(torch.uint8).numpy())
+                out["lc2"].append(_patch_majority(lcs[1], grid_hw).reshape(-1).to(torch.uint8).numpy())
 
             # pixel maps for every split (small: 1 byte per pixel)
             out["change"].append(change.to(torch.uint8).numpy())
             if len(batch) >= 5:
-                out["lc1_px"].append(batch[3].to(torch.uint8).numpy())
-                out["lc2_px"].append(batch[4].to(torch.uint8).numpy())
+                out["lc1_px"].append(lcs[0].to(torch.uint8).numpy())
+                out["lc2_px"].append(lcs[1].to(torch.uint8).numpy())
             n_samples += B
 
     h, w = grid_hw
@@ -93,7 +98,7 @@ def extract_split(cfg, split, device, label_thr=0.5):
     arrays["sample"] = np.repeat(np.arange(n_samples, dtype=np.int32), h * w)
     arrays["row"] = np.tile(np.repeat(np.arange(h, dtype=np.int32), w), n_samples)
     arrays["col"] = np.tile(np.arange(w, dtype=np.int32), n_samples * h)
-    meta = {"split": split, "n_samples": n_samples, "grid": [h, w], "label_thr": label_thr,  "has_landcover": "lc1" in arrays,
+    meta = {"split": split, "n_samples": n_samples, "grid": [h, w], "label_thr": label_thr,
             "has_landcover": "lc1" in arrays,
             "cfg": {k: v for k, v in cfg.items() if isinstance(v, (str, int, float, bool))}}
     arrays["meta"] = np.array(json.dumps(meta))

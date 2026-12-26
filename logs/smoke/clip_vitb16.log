@@ -1,0 +1,181 @@
+copy of the code in /tmp/pds-smoke-mfrbtf_m
+
+--> import: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (0 s)
+
+========== hiucd | clip_vitb16 | 4 images per split ==========
+--> hiucd data: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (3 s)
+--> hiucd files: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/sanity_checks.py --data hiucd --encoder clip_vitb16 --max_images 4
+    PASS (3 s)
+--> hiucd train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder clip_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 2 --save_best true
+    FAIL (5 s)
+    ! exit code 1
+    ! missing output checkpoints/*.pt
+    ! missing output checkpoints/*.json
+    ! missing output checkpoints/*-best.pt
+        main()
+      File "/tmp/pds-smoke-mfrbtf_m/scripts/train.py", line 42, in main
+        enc, tr = build_models(cfg, device)                       # unchanged (line 61)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 319, in build_models
+        enc = build_encoder(cfg, device)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 294, in build_encoder
+        enc = ClipEncoder(name, grid_size=cfg["crop"] // 16)     # 16 x 16 grid for a 256 crop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 226, in __init__
+        self.model = CLIPVisionModel.from_pretrained(self.MODELS[name])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 4900, in from_pretrained
+        checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 1108, in _get_resolved_checkpoint_files
+        not has_file(pretrained_model_name_or_path, safe_weights_name, **has_file_kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/utils/hub.py", line 709, in has_file
+        raise OSError(f"{path_or_repo} is not a local folder or a valid repository name on 'https://hf.co'.") from e
+    OSError: openai/clip-vit-base-patch16 is not a local folder or a valid repository name on 'https://hf.co'.
+--> hiucd domain gap train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder clip_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 1 --domain_shift fixed
+    FAIL (5 s)
+    ! exit code 1
+        main()
+      File "/tmp/pds-smoke-mfrbtf_m/scripts/train.py", line 42, in main
+        enc, tr = build_models(cfg, device)                       # unchanged (line 61)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 319, in build_models
+        enc = build_encoder(cfg, device)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 294, in build_encoder
+        enc = ClipEncoder(name, grid_size=cfg["crop"] // 16)     # 16 x 16 grid for a 256 crop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 226, in __init__
+        self.model = CLIPVisionModel.from_pretrained(self.MODELS[name])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 4900, in from_pretrained
+        checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 1108, in _get_resolved_checkpoint_files
+        not has_file(pretrained_model_name_or_path, safe_weights_name, **has_file_kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/utils/hub.py", line 709, in has_file
+        raise OSError(f"{path_or_repo} is not a local folder or a valid repository name on 'https://hf.co'.") from e
+    OSError: openai/clip-vit-base-patch16 is not a local folder or a valid repository name on 'https://hf.co'.
+--> hiucd domain gap raw: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/raw_shift.py --data hiucd --encoder clip_vitb16 --max_images 4 --splits val --presets none colour_strong
+    FAIL (4 s)
+    ! exit code 1
+    ! missing output logs/raw_shift/hiucd-clip_vitb16.md
+    
+    Traceback (most recent call last):
+      File "/tmp/pds-smoke-mfrbtf_m/scripts/raw_shift.py", line 176, in <module>
+        main()
+      File "/tmp/pds-smoke-mfrbtf_m/scripts/raw_shift.py", line 146, in main
+        enc = build_encoder(cfg, device).eval()
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 294, in build_encoder
+        enc = ClipEncoder(name, grid_size=cfg["crop"] // 16)     # 16 x 16 grid for a 256 crop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 226, in __init__
+        self.model = CLIPVisionModel.from_pretrained(self.MODELS[name])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 4900, in from_pretrained
+        checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 1108, in _get_resolved_checkpoint_files
+        not has_file(pretrained_model_name_or_path, safe_weights_name, **has_file_kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/utils/hub.py", line 709, in has_file
+        raise OSError(f"{path_or_repo} is not a local folder or a valid repository name on 'https://hf.co'.") from e
+    OSError: openai/clip-vit-base-patch16 is not a local folder or a valid repository name on 'https://hf.co'.
+--> hiucd features: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/extract_features.py --data hiucd --encoder clip_vitb16 --max_images 4 --splits train,val
+    FAIL (4 s)
+    ! exit code 1
+    ! missing output features/hiucd/clip_vitb16/train.npz
+    ! missing output features/hiucd/clip_vitb16/val.npz
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/features.py", line 58, in extract_split
+        enc = build_encoder(cfg, device)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/features.py", line 43, in build_encoder
+        return _build_encoder(cfg, device)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 294, in build_encoder
+        enc = ClipEncoder(name, grid_size=cfg["crop"] // 16)     # 16 x 16 grid for a 256 crop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 226, in __init__
+        self.model = CLIPVisionModel.from_pretrained(self.MODELS[name])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 4900, in from_pretrained
+        checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 1108, in _get_resolved_checkpoint_files
+        not has_file(pretrained_model_name_or_path, safe_weights_name, **has_file_kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/utils/hub.py", line 709, in has_file
+        raise OSError(f"{path_or_repo} is not a local folder or a valid repository name on 'https://hf.co'.") from e
+    OSError: openai/clip-vit-base-patch16 is not a local folder or a valid repository name on 'https://hf.co'.
+
+========== levir | clip_vitb16 | 4 images per split ==========
+--> levir data: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (3 s)
+--> levir files: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/sanity_checks.py --data levir --encoder clip_vitb16 --max_images 4
+    PASS (3 s)
+--> levir train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder clip_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 2 --save_best true
+    FAIL (5 s)
+    ! exit code 1
+    ! missing output checkpoints/*.pt
+    ! missing output checkpoints/*.json
+    ! missing output checkpoints/*-best.pt
+        main()
+      File "/tmp/pds-smoke-mfrbtf_m/scripts/train.py", line 42, in main
+        enc, tr = build_models(cfg, device)                       # unchanged (line 61)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 319, in build_models
+        enc = build_encoder(cfg, device)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 294, in build_encoder
+        enc = ClipEncoder(name, grid_size=cfg["crop"] // 16)     # 16 x 16 grid for a 256 crop
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/tmp/pds-smoke-mfrbtf_m/src/pds_cd/model.py", line 226, in __init__
+        self.model = CLIPVisionModel.from_pretrained(self.MODELS[name])
+                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 277, in _wrapper
+        return func(*args, **kwargs)
+               ^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 4900, in from_pretrained
+        checkpoint_files, sharded_metadata = _get_resolved_checkpoint_files(
+                                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/modeling_utils.py", line 1108, in _get_resolved_checkpoint_files
+        not has_file(pretrained_model_name_or_path, safe_weights_name, **has_file_kwargs)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+      File "/home/gaetane/miniforge3/envs/pds-eceo/lib/python3.12/site-packages/transformers/utils/hub.py", line 709, in has_file
+        raise OSError(f"{path_or_repo} is not a local folder or a valid repository name on 'https://hf.co'.") from e
+    OSError: openai/clip-vit-base-patch16 is not a local folder or a valid repository name on 'https://hf.co'.
+
+========== summary ==========
+PASS  import                         0 s
+PASS  hiucd data                     3 s
+PASS  hiucd files                    3 s
+FAIL  hiucd train                    5 s   exit code 1
+FAIL  hiucd domain gap train         5 s   exit code 1
+FAIL  hiucd domain gap raw           4 s   exit code 1
+FAIL  hiucd features                 4 s   exit code 1
+PASS  levir data                     3 s
+PASS  levir files                    3 s
+FAIL  levir train                    5 s   exit code 1
+
+outputs kept in /tmp/pds-smoke-mfrbtf_m
+
+5/10 steps passed

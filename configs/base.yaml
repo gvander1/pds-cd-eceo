@@ -7,7 +7,7 @@ encoder: dinov3_vitb16     # dinov3_vitb16 | dinov3_vitl16_sat | sam_vitb | anys
 resize_to: 224             # crop is resized to this before DINOv2 (multiple of 14 -> 16x16 patches)
 
 # --- FeatureTransformer ---
-n_heads: 6
+n_heads: 12
 n_encoder_layers: 3
 n_decoder_layers: 3
 dropout: 0
@@ -40,8 +40,14 @@ shift_saturation: 0.0      # factor 1 + x: 0.1 -> colours 10 % more saturated (c
 shift_hue: 0.02            # hue rotation, fraction of the colour wheel (0.02 = 7°), in [-0.5, 0.5]
 
 # --- per-encoder defaults (applied after <data>.yaml, before command-line overrides) ---
+# n_heads = encoder channels / 64 (head dim 64 everywhere): the channels must be divisible by n_heads
 encoder_defaults:
-  sam_vitb: {crop: 1024, tiles: 4}   # SAM sees the whole 1024 image at native resolution, 64x64 grid cut into 4x4 tiles of 16x16
+  dinov3_vitb16:     {n_heads: 12}   # 768 channels
+  dinov3_vitl16_sat: {n_heads: 16}   # 1024 channels
+  clip_vitb16:       {n_heads: 12}   # 768 channels
+  smarties_vitb:     {n_heads: 12}   # 768 channels
+  anysat:            {n_heads: 12}   # 768 channels
+  sam_vitb: {crop: 1024, tiles: 4, n_heads: 4}   # 256 channels; SAM sees the whole 1024 image at native resolution, 64x64 grid cut into 4x4 tiles of 16x16
 # --- evaluation ---
 eval_seed: 42              # fixes the random val crops of Hi-UCD (LEVIR val is tiled, unaffected)
 n_vis: 8                   # number of examples logged as images by evaluate.py

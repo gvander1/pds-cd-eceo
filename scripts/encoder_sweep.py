@@ -48,7 +48,7 @@ def load_hs():
 
 def rows_for(hs, data, encoder):
     """Stage-7 results of one pair, one row per run x checkpoint (final / best epoch)."""
-    args = argparse.Namespace(data=data, encoder=encoder, dry_run=False, final_norm=None, n_heads=hs.HEADS.get(encoder))
+    args = argparse.Namespace(data=data, encoder=encoder, dry_run=False, final_norm=None, n_heads=hs.default_heads(data, encoder))
     s = hs.Search(args)
     out = []
     for r in s.stage7_rows():

@@ -238,17 +238,19 @@ def pair_boxes(pools, classes, mu, device):
 # ------------------------------------------------------------------ linear probe and pixel helpers
 
 def tiles_per_image(meta):
-    """Number of consecutive crops that come from the same image (val / test with eval_tiles: the tile grid,
-    extracted in order image by image). Used to keep all tiles of one image in the same fold."""
+    """Number of consecutive samples that come from the same image: the dataset tile grid (val / test with
+    eval_tiles, extracted in order image by image) times the encoder tiles (tiles > 1, SAM: k x k per crop).
+    Used to keep all tiles of one image in the same fold."""
     cfg = meta.get("cfg", {})
+    enc_tiles = int(cfg.get("tiles", 1)) ** 2
     if meta.get("split") == "train" or not cfg.get("eval_tiles", False):
-        return 1
+        return enc_tiles
     try:
         from pds_cd.datasets import build_dataset
-        return int(getattr(build_dataset(dict(cfg), meta["split"], augment=False), "tiles_per_image", 1))
+        return enc_tiles * int(getattr(build_dataset(dict(cfg), meta["split"], augment=False), "tiles_per_image", 1))
     except Exception as err:  # dataset not reachable: fall back to one group per crop
         print(f"  [warning] could not read the tile grid ({err}); folds grouped by crop instead of by image")
-        return 1
+        return enc_tiles
 
 
 def interp_at(x, crop, row, col, H, W):

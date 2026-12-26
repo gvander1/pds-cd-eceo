@@ -21,7 +21,6 @@ Numbers are meaningless on 4 images: only "does it run and produce its files" is
 Exit code 0 = all passed.
 """
 import argparse
-import importlib.util
 import os
 import shutil
 import subprocess
@@ -52,13 +51,6 @@ for split in ("train", "val", "test"):
     print(f"{{split}}: {{len(ds)}} samples, image {{tuple(im1.shape)}}, label values {{sorted(vals)}}")
 """
 
-
-def default_heads(encoder):
-    """n_heads as in hparam_search.py (head dim 64)."""
-    spec = importlib.util.spec_from_file_location("hparam_search", REPO / "scripts" / "hparam_search.py")
-    hs = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(hs)
-    return hs.HEADS.get(encoder, 6)
 
 
 def make_copy():
@@ -103,15 +95,14 @@ def main():
     p.add_argument("--data", nargs="+", default=["hiucd", "levir"], choices=["hiucd", "levir"])
     p.add_argument("--encoder", default="dinov3_vitb16")
     p.add_argument("--n-images", type=int, default=4, help="images per split (max_images)")
-    p.add_argument("--n-heads", type=int, default=None, help="default: as in hparam_search.py for this encoder")
+    p.add_argument("--n-heads", type=int, default=None, help="default: n_heads of the encoder in configs/base.yaml")
     p.add_argument("--keep", action="store_true", help="keep the temporary folder (always kept on failure)")
-    p.add_argument("--verbose", action="store_true", help="print the end of every step's output")
+    p.add_argument("--verbose", action="store_true", help="print the end of every step's output") #shows the output of every steps, not only the one that passed 
     args = p.parse_args()
 
     tmp = make_copy()
     r = Runner(tmp, args.verbose)
     py = sys.executable
-    heads = str(args.n_heads or default_heads(args.encoder))
     print(f"copy of the code in {tmp}\n")
 
     # the copy must be the code that runs, not the installed package
@@ -119,7 +110,9 @@ def main():
                                f"sys.exit(0 if f.startswith({str(tmp)!r}) else 'pds_cd imported from ' + f)"])
 
     for data in args.data:
-        common = ["--data", data, "--encoder", args.encoder, "--max_images", str(args.n_images), "--n_heads", heads]
+        common = ["--data", data, "--encoder", args.encoder, "--max_images", str(args.n_images)]
+        if args.n_heads:                       # otherwise each script takes n_heads from the config (encoder_defaults)
+            common += ["--n_heads", str(args.n_heads)]
         quick = common + ["--batch_size", "2", "--num_workers", "0"]
         print(f"\n========== {data} | {args.encoder} | {args.n_images} images per split ==========")
         if not r.run(f"{data} data", [py, "-c", DATA_CHECK.format(data=data, n=args.n_images)]):

@@ -1,0 +1,55 @@
+copy of the code in /tmp/pds-smoke-svg_k4_m
+
+--> import: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (0 s)
+
+========== hiucd | dinov3_vitb16 | 4 images per split ==========
+--> hiucd data: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (3 s)
+--> hiucd files: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/sanity_checks.py --data hiucd --encoder dinov3_vitb16 --max_images 4
+    PASS (3 s)
+--> hiucd train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 2 --save_best true
+    PASS (7 s)
+--> hiucd eval val: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /tmp/pds-smoke-svg_k4_m/checkpoints/hiucd-dinov3_vitb16-seed0-31568885.pt --split val
+    PASS (17 s)
+--> hiucd eval test: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /tmp/pds-smoke-svg_k4_m/checkpoints/hiucd-dinov3_vitb16-seed0-31568885.pt --split test --thr-split val
+    PASS (21 s)
+--> hiucd domain gap train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data hiucd --encoder dinov3_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 1 --domain_shift fixed
+    PASS (7 s)
+--> hiucd domain gap raw: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/raw_shift.py --data hiucd --encoder dinov3_vitb16 --max_images 4 --splits val --presets none colour_strong
+    PASS (6 s)
+--> hiucd features: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/extract_features.py --data hiucd --encoder dinov3_vitb16 --max_images 4 --splits train,val
+    PASS (6 s)
+--> hiucd t-SNE: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/tsne_features.py --encoders dinov3_vitb16 --split val --min_patches 1 --min_pixels 1 --n_per_class 100 --pool_per_class 100 --probe_n_per_class 300
+    PASS (8 s)
+
+========== levir | dinov3_vitb16 | 4 images per split ==========
+--> levir data: /home/gaetane/miniforge3/envs/pds-eceo/bin/python -c <inline check>
+    PASS (3 s)
+--> levir files: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/sanity_checks.py --data levir --encoder dinov3_vitb16 --max_images 4
+    PASS (3 s)
+--> levir train: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/train.py --data levir --encoder dinov3_vitb16 --max_images 4 --batch_size 2 --num_workers 0 --epochs 2 --save_best true
+    PASS (7 s)
+--> levir eval val: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /tmp/pds-smoke-svg_k4_m/checkpoints/levir-dinov3_vitb16-seed0-a38a5a9d.pt --split val
+    PASS (16 s)
+--> levir eval test: /home/gaetane/miniforge3/envs/pds-eceo/bin/python scripts/evaluate.py --ckpt /tmp/pds-smoke-svg_k4_m/checkpoints/levir-dinov3_vitb16-seed0-a38a5a9d.pt --split test --thr-split val
+    PASS (20 s)
+
+========== summary ==========
+PASS  import                         0 s
+PASS  hiucd data                     3 s
+PASS  hiucd files                    3 s
+PASS  hiucd train                    7 s
+PASS  hiucd eval val                17 s
+PASS  hiucd eval test               21 s
+PASS  hiucd domain gap train         7 s
+PASS  hiucd domain gap raw           6 s
+PASS  hiucd features                 6 s
+PASS  hiucd t-SNE                    8 s
+PASS  levir data                     3 s
+PASS  levir files                    3 s
+PASS  levir train                    7 s
+PASS  levir eval val                16 s
+PASS  levir eval test               20 s
+
+15/15 steps passed

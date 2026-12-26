@@ -28,12 +28,13 @@ class FeatureTransformer(nn.Module):
         self.transformer_encoder = nn.TransformerEncoder(nn.TransformerEncoderLayer(**layer_args),
                                                          num_layers=n_encoder_layers,
                                                          norm=nn.LayerNorm(embed_dim) if encoder_final_norm else None)
-        self.transformer_decoder = nn.TransformerDecoder(nn.TransformerDecoderLayer(**layer_args),
-                                                         num_layers=n_decoder_layers)
-
-        # créés ici pour être enregistrés avant la création de l'optimizer
+        # n_decoder_layers = 0: encoder only (no decoder, no cross-attention), the correction is read from the encoder
+        self.transformer_decoder = (nn.TransformerDecoder(nn.TransformerDecoderLayer(**layer_args),
+                                                          num_layers=n_decoder_layers)
+                                    if n_decoder_layers > 0 else None)
+        # créés ici pour être enregistrés avant la création de l'optimizer, pos_embed is to learn spatial relation and position between patches
         self.pos_embed = nn.Parameter(torch.zeros(1, n_tokens, embed_dim))      # where each patch is
-        nn.init.trunc_normal_(self.pos_embed, std=0.02)
+        nn.init.trunc_normal_(self.pos_embed, std=0.02) #initial values 
 
         self.out_norm = nn.LayerNorm(embed_dim)
         self.out_head = nn.Linear(embed_dim, embed_dim)
@@ -42,13 +43,16 @@ class FeatureTransformer(nn.Module):
 
     def forward(self, x_grid):
         B, C, H, W = x_grid.shape
-        x_tokens = x_grid.flatten(2).permute(0, 2, 1)                     # (B, H*W, C), T1 tokens
+        x_tokens = x_grid.flatten(2).permute(0, 2, 1)                     # (B, H*W, C), T1 tokens create the tokens 
         assert x_tokens.shape[1] == self.pos_embed.shape[1], \
             f"n_tokens={x_tokens.shape[1]} != pos_embed {self.pos_embed.shape[1]}"
 
-        encoded = self.transformer_encoder(x_tokens + self.pos_embed)
-        queries = x_tokens + self.pos_embed
-        decoded = self.transformer_decoder(tgt=queries, memory=encoded)    # no mask: every token sees all
+        encoded  = self.transformer_encoder(x_tokens + self.pos_embed) #from here a token carries what a patch looks like + position 
+        queries = x_tokens + self.pos_embed 
+        if self.transformer_decoder is None:                               # encoder only
+            decoded = encoded
+        else:
+            decoded = self.transformer_decoder(tgt=queries, memory=encoded)    # no mask: every token sees all
         x_hat = x_tokens + self.out_head(self.out_norm(decoded))           # copy T1 + learned correction
         return x_hat.permute(0, 2, 1).reshape(B, C, H, W)
 
